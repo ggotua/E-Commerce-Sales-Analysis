@@ -8,6 +8,7 @@ from bokeh.models import HoverTool, ColumnDataSource, Div, Panel, Tabs
 from bokeh.layouts import column, row
 from bokeh.palettes import Category20_20
 import pandas as pd
+import os
 import numpy as np
 
 # Load all your CSV files
@@ -192,7 +193,9 @@ layout = column(
 
 # === SAVE TO HTML ===
 print("💾 Generating dashboard HTML...")
-output_file("docs/index.html")
+if not os.path.exists('docs'):
+    os.makedirs('docs')
+output_file("docs/index.html", title="E-Commerce Sales Dashboard")
 save(layout)
 
 print("✅ Dashboard created successfully!")
