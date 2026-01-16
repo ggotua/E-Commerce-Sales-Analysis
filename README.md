@@ -1,10 +1,10 @@
 # E-Commerce Sales Analytics Dashboard
 
-This is a Streamlit dashboard for analyzing e-commerce sales data. It provides insights into revenue, product performance, customer segmentation, and geographic trends.
+This project contains dashboards for analyzing e-commerce sales data. It includes a **Streamlit** app for local interactive analysis, and static dashboards generated with **Bokeh** and **Plotly**.
 
 ## Live Demo
 
-[Link to the live dashboard will be here once deployed]
+[View Live Bokeh Dashboard](https://ggotua.github.io/E-Commerce-Sales-Analysis/)
 
 ## Data Source
 
@@ -18,3 +18,5 @@ The data used in this dashboard is from the UCI Machine Learning Repository: [On
 2. Navigate to the project directory: `cd E-Commerce-Sales-Analysis`
 3. Install the required packages: `pip install -r requirements.txt`
 4. Run the Streamlit app: `streamlit run streamlit_app.py`
+5. Generate Bokeh dashboard: `python bokeh_dashboard.py`
+6. Generate Plotly dashboard: `python plotly_dashboard.py`
