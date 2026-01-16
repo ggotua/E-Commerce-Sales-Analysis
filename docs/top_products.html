@@ -1,62 +1,306 @@
+
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Top Products Analysis</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <style>
-      html, body {
-        box-sizing: border-box;
-        display: flow-root;
-        height: 100%;
-        margin: 0;
-        padding: 0;
-      }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html {
+            width: 100%;
+            min-height: 100vh;
+            background-color: #f5f7fa;
+        }
+        
+        body {
+            width: 100%;
+            min-height: 100vh;
+            background-color: #f5f7fa;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 1400px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 50px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+            margin-bottom: 35px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 3em;
+            font-weight: 700;
+            letter-spacing: -1px;
+            color: white;
+        }
+        
+        .header p {
+            margin: 20px 0 0 0;
+            font-size: 1.3em;
+            opacity: 0.95;
+            font-weight: 300;
+            color: white;
+        }
+        
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+        
+        .kpi-card {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
+        }
+        
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+        }
+        
+        .kpi-card.revenue::before { background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); }
+        .kpi-card.orders::before { background: linear-gradient(90deg, #f093fb 0%, #f5576c 100%); }
+        .kpi-card.avg-order::before { background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%); }
+        .kpi-card.customers::before { background: linear-gradient(90deg, #43e97b 0%, #38f9d7 100%); }
+        
+        .kpi-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+        
+        .kpi-label {
+            color: #718096;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .kpi-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: #2d3748;
+            margin: 10px 0;
+        }
+        
+        .kpi-change {
+            font-size: 13px;
+            color: #48bb78;
+            font-weight: 600;
+        }
+        
+        .nav-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 40px;
+        }
+        
+        .nav-card {
+            text-decoration: none;
+            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+            padding: 35px 25px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            text-align: center;
+            border: 2px solid #e2e8f0;
+            display: block;
+        }
+        
+        .nav-card:hover {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.4);
+            border-color: transparent;
+        }
+        
+        .nav-card:hover .nav-icon {
+            transform: scale(1.2);
+        }
+        
+        .nav-card:hover .nav-title,
+        .nav-card:hover .nav-desc {
+            color: white;
+        }
+        
+        .nav-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+            display: block;
+        }
+        
+        .nav-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-desc {
+            font-size: 13px;
+            color: #718096;
+            transition: all 0.3s ease;
+        }
+        
+        .section-intro {
+            margin: 30px 0 25px 0;
+            text-align: center;
+        }
+        
+        .section-intro h2 {
+            color: #2d3748;
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .section-intro p {
+            color: #718096;
+            font-size: 16px;
+        }
+        
+        .page-title {
+            margin: 0 0 30px 0;
+            text-align: center;
+        }
+        
+        .page-title h2 {
+            color: #2d3748;
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .back-link-container {
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        
+        .back-link {
+            text-decoration: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            display: inline-block;
+            font-weight: 600;
+            font-size: 16px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            margin-bottom: 30px;
+        }
+        
+        .footer {
+            margin-top: 60px;
+            padding: 30px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 12px;
+            text-align: center;
+            border-top: 4px solid #667eea;
+        }
+        
+        .footer p {
+            margin: 10px 0;
+            color: #495057;
+        }
+        
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .footer a:hover {
+            text-decoration: underline;
+        }
     </style>
-<script type="text/javascript" src="https://cdn.bokeh.org/bokeh/release/bokeh-3.8.2.min.js"></script>
-<script type="text/javascript" src="https://cdn.bokeh.org/bokeh/release/bokeh-widgets-3.8.2.min.js"></script>
-<script type="text/javascript">
-Bokeh.set_log_level("info");
-</script>
-  </head>
-  <body>
-    <div id="a2b6fdb3-aa10-4014-b61c-9d8707df8107" data-root-id="p1238" style="display: contents;"></div>
-  
-    <script type="application/json" id="d860577c-7324-4014-b8a8-117630ed5607">
-      {"9cf11ad5-b7ba-48c9-a731-6f109153bfa6":{"version":"3.8.2","title":"Bokeh Application","config":{"type":"object","name":"DocumentConfig","id":"p1239","attributes":{"notifications":{"type":"object","name":"Notifications","id":"p1240"}}},"roots":[{"type":"object","name":"Column","id":"p1238","attributes":{"children":[{"type":"object","name":"Div","id":"p1193","attributes":{"width":1400,"height":0,"text":"\n    &lt;style&gt;\n        * {\n            margin: 0;\n            padding: 0;\n            box-sizing: border-box;\n        }\n        \n        body {\n            background-color: #f5f7fa;\n            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;\n            display: flex;\n            justify-content: center;\n            padding: 20px 0;\n        }\n        \n        .bk-root {\n            width: 1400px !important;\n            margin: 0 !important;\n            padding: 0 !important;\n        }\n    &lt;/style&gt;\n    "}},{"type":"object","name":"Div","id":"p1194","attributes":{"width":1400,"text":"\n    &lt;div style=\"margin-bottom: 25px;\"&gt;\n        &lt;a href=\"index.html\" style=\"text-decoration: none; \n                                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n                                    color: white; \n                                    padding: 15px 30px; \n                                    border-radius: 10px; \n                                    display: inline-block;\n                                    font-weight: 600;\n                                    font-size: 16px;\n                                    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);\n                                    transition: all 0.3s ease;\"&gt;\n            \u2190 Back to Dashboard Home\n        &lt;/a&gt;\n    &lt;/div&gt;\n    &lt;style&gt;\n        a:hover {\n            transform: translateY(-2px);\n            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4) !important;\n        }\n    &lt;/style&gt;\n    "}},{"type":"object","name":"Div","id":"p1195","attributes":{"width":1400,"text":"\n    &lt;div style=\"background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n                padding: 50px 40px;\n                border-radius: 15px;\n                box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);\n                margin-bottom: 35px;\n                text-align: center;\"&gt;\n        &lt;h1 style=\"margin: 0; \n                   font-size: 3em; \n                   font-weight: 700; \n                   letter-spacing: -1px;\n                   color: white;\"&gt;\n            \ud83d\uded2 E-Commerce Sales Analytics\n        &lt;/h1&gt;\n        &lt;p style=\"margin: 20px 0 0 0; \n                  font-size: 1.3em; \n                  opacity: 0.95; \n                  font-weight: 300;\n                  color: white;\"&gt;\n            Interactive insights from online retail data (2010-2011)\n        &lt;/p&gt;\n    &lt;/div&gt;\n    "}},{"type":"object","name":"Div","id":"p1196","attributes":{"width":1400,"text":"&lt;h2 style='text-align: center; color: #2d3748; font-size: 24px; margin-bottom: 30px;'&gt;\ud83c\udfc6 Top Products Analysis&lt;/h2&gt;"}},{"type":"object","name":"Figure","id":"p1200","attributes":{"width":1400,"height":700,"x_range":{"type":"object","name":"DataRange1d","id":"p1202"},"y_range":{"type":"object","name":"FactorRange","id":"p1210","attributes":{"factors":["JAM MAKING SET WITH JARS","SET OF 3 CAKE TINS PANTRY DESIGN ","DOORMAT KEEP CALM AND COME IN","PICNIC BASKET WICKER 60 PIECES","BLACK RECORD COVER FRAME","JUMBO BAG PINK POLKADOT","SPOTTY BUNTING","CHILLI LIGHTS","ASSORTED COLOUR BIRD ORNAMENT","PAPER CHAIN KIT 50'S CHRISTMAS ","RABBIT NIGHT LIGHT","Manual","POSTAGE","MEDIUM CERAMIC TOP STORAGE JAR","JUMBO BAG RED RETROSPOT","PARTY BUNTING","WHITE HANGING HEART T-LIGHT HOLDER","PAPER CRAFT , LITTLE BIRDIE","REGENCY CAKESTAND 3 TIER","DOTCOM POSTAGE"]}},"x_scale":{"type":"object","name":"LinearScale","id":"p1211"},"y_scale":{"type":"object","name":"CategoricalScale","id":"p1212"},"title":{"type":"object","name":"Title","id":"p1203","attributes":{"text":"Top 20 Products by Revenue","text_color":"#2d3748","text_font_size":"18pt"}},"outline_line_color":"#e2e8f0","outline_line_width":2,"renderers":[{"type":"object","name":"GlyphRenderer","id":"p1233","attributes":{"data_source":{"type":"object","name":"ColumnDataSource","id":"p1197","attributes":{"selected":{"type":"object","name":"Selection","id":"p1198","attributes":{"indices":[],"line_indices":[]}},"selection_policy":{"type":"object","name":"UnionRenderers","id":"p1199"},"data":{"type":"map","entries":[["index",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/w3DBw6AIAAEsFNxoeL6/19pkybJ4OhkcXZxdXO3enh62bx9fP38k3SJSmhTUAAAAA=="},"shape":[20],"dtype":"int32","order":"little"}],["StockCode",{"type":"ndarray","array":["DOT","22423","23843","85123A","47566","85099B","23166","POST","M","23084","22086","84879","79321","23298","22386","21137","22502","23284","22720","22960"],"shape":[20],"dtype":"object","order":"little"}],["Description",{"type":"ndarray","array":["DOTCOM POSTAGE","REGENCY CAKESTAND 3 TIER","PAPER CRAFT , LITTLE BIRDIE","WHITE HANGING HEART T-LIGHT HOLDER","PARTY BUNTING","JUMBO BAG RED RETROSPOT","MEDIUM CERAMIC TOP STORAGE JAR","POSTAGE","Manual","RABBIT NIGHT LIGHT","PAPER CHAIN KIT 50'S CHRISTMAS ","ASSORTED COLOUR BIRD ORNAMENT","CHILLI LIGHTS","SPOTTY BUNTING","JUMBO BAG PINK POLKADOT","BLACK RECORD COVER FRAME","PICNIC BASKET WICKER 60 PIECES","DOORMAT KEEP CALM AND COME IN","SET OF 3 CAKE TINS PANTRY DESIGN ","JAM MAKING SET WITH JARS"],"shape":[20],"dtype":"object","order":"little"}],["Total_Quantity",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/wXBIQ6CAAAAwIPobMzE2LRR2EgWlaobG8UnGAlUIoxO4D0kE4HCWwxW7r4h8ZXPPbBO1E9+M1seqI68YqKWvuQwUqR0Z5Y3Q8YDzYlbwv/CDtUf/o1QAAAA"},"shape":[20],"dtype":"int32","order":"little"}],["Total_Revenue",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/+s/9FXDTZfTUb71dWCKE6vj2TNnzqyZwOJYaMt1/XDpT4eHVSLrgt1/OMT0H/r65883h7bXgTv8Pn128ABKxAl+dgDr+/3JYZ37w6qE4A8OIkBG0dr3DiD9n4++cQjaIdfKnfXK4fBXjRj9Q0/A6hW2PHEAGqehc/2xAwMQFEQ8BuvfMu8RmJ4z+xFY3kX6kQMAGpMq8qAAAAA="},"shape":[20],"dtype":"float64","order":"little"}],["Num_Orders",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/zvExMBwhJ2BgZGBgaGXg4FhKhsDgyaQ/g7kp7EwMCgCJR4xMzB0ANnrWYHyQPUlQPYhIC4HygG5DDeARCZQLoeFgQEAaCpqe1AAAAA="},"shape":[20],"dtype":"int32","order":"little"}],["Avg_Price",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/wGgAF//jwo0bjFCckC2MrAsqyUpQKRwPQrXowBARtGaki8zBkCxcNh3wsEVQIvZBNlXJf8/fRjNB4jA8D9DvNzPU8s4QGxTOL7nQyZAW9wUGT9nAUCy0PgJ4dkKQNbH/OPn7fk/qL3DVxQBFUAXq5KlbXAUQDdpJFN4of8/q5/rr33mC0AAAAAAAEyEQFOD+YuczBtAvw3sT/ReFEAy+3KBHg8RQB9zSXSgAAAA"},"shape":[20],"dtype":"float64","order":"little"}],["Cumulative_Revenue",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/+s/9FXDTZfT8friAtur5uKO8q2vL4oeUHA8e+aMz7l3yo6aMf2HdnxXcxRZ554YcV3TsfV1oMWiUB3Hde4Pf53drgeSd5rbbeC4pMDW6/IEQ5C6h3Z9Ro6MDAwNeSXGjke+atzZ527iWGTLFX7hrYnj7JkzIwsnmzqud3+4S8vIDERbvTtj5vgmcMe9x4nmYPsOfDN3tOW6/nhWu4UjANTNnRSgAAAA"},"shape":[20],"dtype":"float64","order":"little"}],["Revenue_Percentage",{"type":"ndarray","array":{"type":"bytes","data":"H4sIAAEAAAAC/wGgAF//kKaqOjoC/z/zYB+HopgMQKQKan9boRRAqoAv0MuMGEDR4klWrEkcQPi4x3Cx0x9A2R9ndupyIUBgt/N/q+oiQB2FV3u7YCRAPY+3+XKiJUBc1NgLktomQMx6DGMT9idASB57YFb6KEDS9XN738YpQPsXyRDekipASKXCkltWK0CZq7xZ+BQsQO2sDhdvzCxAimq8WMeDLUACsF4CLzYuQHwjOzKgAAAA"},"shape":[20],"dtype":"float64","order":"little"}]]}}},"view":{"type":"object","name":"CDSView","id":"p1234","attributes":{"filter":{"type":"object","name":"AllIndices","id":"p1235"}}},"glyph":{"type":"object","name":"HBar","id":"p1230","attributes":{"y":{"type":"field","field":"Description"},"height":{"type":"value","value":0.7},"right":{"type":"field","field":"Total_Revenue"},"line_color":{"type":"value","value":"#764ba2"},"line_alpha":{"type":"value","value":0.85},"fill_color":{"type":"value","value":"#764ba2"},"fill_alpha":{"type":"value","value":0.85},"hatch_color":{"type":"value","value":"#764ba2"},"hatch_alpha":{"type":"value","value":0.85}}},"nonselection_glyph":{"type":"object","name":"HBar","id":"p1231","attributes":{"y":{"type":"field","field":"Description"},"height":{"type":"value","value":0.7},"right":{"type":"field","field":"Total_Revenue"},"line_color":{"type":"value","value":"#764ba2"},"line_alpha":{"type":"value","value":0.1},"fill_color":{"type":"value","value":"#764ba2"},"fill_alpha":{"type":"value","value":0.1},"hatch_color":{"type":"value","value":"#764ba2"},"hatch_alpha":{"type":"value","value":0.1}}},"muted_glyph":{"type":"object","name":"HBar","id":"p1232","attributes":{"y":{"type":"field","field":"Description"},"height":{"type":"value","value":0.7},"right":{"type":"field","field":"Total_Revenue"},"line_color":{"type":"value","value":"#764ba2"},"line_alpha":{"type":"value","value":0.2},"fill_color":{"type":"value","value":"#764ba2"},"fill_alpha":{"type":"value","value":0.2},"hatch_color":{"type":"value","value":"#764ba2"},"hatch_alpha":{"type":"value","value":0.2}}}}}],"toolbar":{"type":"object","name":"Toolbar","id":"p1209","attributes":{"tools":[{"type":"object","name":"PanTool","id":"p1223"},{"type":"object","name":"WheelZoomTool","id":"p1224","attributes":{"renderers":"auto"}},{"type":"object","name":"ResetTool","id":"p1225"},{"type":"object","name":"SaveTool","id":"p1226"},{"type":"object","name":"HoverTool","id":"p1236","attributes":{"renderers":"auto","tooltips":[["Product","@Description"],["Revenue","\u00a3@Total_Revenue{0,0.00}"]],"sort_by":null}}]}},"toolbar_location":"above","left":[{"type":"object","name":"CategoricalAxis","id":"p1218","attributes":{"ticker":{"type":"object","name":"CategoricalTicker","id":"p1219"},"formatter":{"type":"object","name":"CategoricalTickFormatter","id":"p1220"},"axis_label_text_font_size":"13pt","axis_label_text_font_style":"bold","major_label_policy":{"type":"object","name":"AllLabels","id":"p1221"},"major_label_text_font_size":"11pt"}}],"below":[{"type":"object","name":"LinearAxis","id":"p1213","attributes":{"ticker":{"type":"object","name":"BasicTicker","id":"p1214","attributes":{"mantissas":[1,2,5]}},"formatter":{"type":"object","name":"BasicTickFormatter","id":"p1215"},"axis_label":"Revenue (\u00a3)","axis_label_text_font_size":"13pt","axis_label_text_font_style":"bold","major_label_policy":{"type":"object","name":"AllLabels","id":"p1216"},"major_label_text_font_size":"11pt"}}],"center":[{"type":"object","name":"Grid","id":"p1217","attributes":{"axis":{"id":"p1213"}}},{"type":"object","name":"Grid","id":"p1222","attributes":{"dimension":1,"axis":{"id":"p1218"},"grid_line_color":null}}],"background_fill_color":"#fafafa"}},{"type":"object","name":"Div","id":"p1237","attributes":{"width":1400,"text":"\n    &lt;div style=\"margin-top: 60px;\n                padding: 30px;\n                background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);\n                border-radius: 12px;\n                text-align: center;\n                border-top: 4px solid #667eea;\"&gt;\n        &lt;p style=\"margin: 0 0 10px 0; color: #495057; font-size: 16px;\"&gt;\n            \ud83d\udcca &lt;strong&gt;E-Commerce Sales Analysis Dashboard&lt;/strong&gt;\n        &lt;/p&gt;\n        &lt;p style=\"margin: 0; color: #6c757d; font-size: 14px;\"&gt;\n            Data Source: &lt;a href=\"https://archive.ics.uci.edu/ml/datasets/online+retail\" \n                           target=\"_blank\" \n                           style=\"color: #667eea; text-decoration: none; font-weight: 600;\"&gt;\n                UCI ML Repository\n            &lt;/a&gt; | \n            GitHub: &lt;a href=\"https://github.com/ggotua/E-Commerce-Sales-Analysis\" \n                      target=\"_blank\" \n                      style=\"color: #667eea; text-decoration: none; font-weight: 600;\"&gt;\n                ggotua/E-Commerce-Sales-Analysis\n            &lt;/a&gt;\n        &lt;/p&gt;\n        &lt;p style=\"margin: 10px 0 0 0; color: #6c757d; font-size: 13px;\"&gt;\n            Built with \u2764\ufe0f using Bokeh | Last updated: 2024\n        &lt;/p&gt;\n    &lt;/div&gt;\n    "}}]}}]}}
-    </script>
-    <script type="text/javascript">
-      (function() {
-        const fn = function() {
-          Bokeh.safely(function() {
-            (function(root) {
-              function embed_document(root) {
-              const docs_json = document.getElementById('d860577c-7324-4014-b8a8-117630ed5607').textContent;
-              const render_items = [{"docid":"9cf11ad5-b7ba-48c9-a731-6f109153bfa6","roots":{"p1238":"a2b6fdb3-aa10-4014-b61c-9d8707df8107"},"root_ids":["p1238"]}];
-              root.Bokeh.embed.embed_items(docs_json, render_items);
-              }
-              if (root.Bokeh !== undefined) {
-                embed_document(root);
-              } else {
-                let attempts = 0;
-                const timer = setInterval(function(root) {
-                  if (root.Bokeh !== undefined) {
-                    clearInterval(timer);
-                    embed_document(root);
-                  } else {
-                    attempts++;
-                    if (attempts > 100) {
-                      clearInterval(timer);
-                      console.log("Bokeh: ERROR: Unable to run BokehJS code because BokehJS library is missing");
-                    }
-                  }
-                }, 10, root)
-              }
-            })(window);
-          });
-        };
-        if (document.readyState != "loading") fn();
-        else document.addEventListener("DOMContentLoaded", fn);
-      })();
-    </script>
-  </body>
+</head>
+<body>
+    <div class="container">
+        
+        
+    <div class="back-link-container">
+        <a href="index.html" class="back-link">← Back to Dashboard Home</a>
+    </div>
+    
+        
+    <div class="header">
+        <h1>🛒 E-Commerce Sales Analytics</h1>
+        <p>Interactive insights from online retail data (2010-2011)</p>
+    </div>
+    
+        <div class="page-title">
+            <h2>🏆 Top Products Analysis</h2>
+        </div>
+        <div class="chart-container">
+            <div>                            <div id="products-chart" class="plotly-graph-div" style="height:700px; width:100%;"></div>            <script type="text/javascript">                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("products-chart")) {                    Plotly.newPlot(                        "products-chart",                        [{"hovertemplate":"\u003cb\u003e%{y}\u003c\u002fb\u003e\u003cbr\u003eRevenue: \u00a3%{x:,.2f}\u003cextra\u003e\u003c\u002fextra\u003e","marker":{"color":"#764ba2","line":{"color":"#5a3985","width":1}},"orientation":"h","x":{"dtype":"f8","bdata":"j8L1KEYtCUEfhetRZEIFQc3MzMyskARBcT0K18N1+UDhehSuU0f4QFyPwvX8\u002fPZAhutRuE7y80BI4XoUXhHzQB+F61Fk+\u002fJArkfhemBT8EAUrkfhcq3vQHE9CtfzxexAUrgehQtq6kDD9ShcL8LkQB+F61EgtORAj8L1KCzX40AAAAAAcFjjQK5H4Xq0nuJArkfhepyb4kCPwvUoRBviQA=="},"y":["DOTCOM POSTAGE","REGENCY CAKESTAND 3 TIER","PAPER CRAFT , LITTLE BIRDIE","WHITE HANGING HEART T-LIGHT HOLDER","PARTY BUNTING","JUMBO BAG RED RETROSPOT","MEDIUM CERAMIC TOP STORAGE JAR","POSTAGE","Manual","RABBIT NIGHT LIGHT","PAPER CHAIN KIT 50'S CHRISTMAS ","ASSORTED COLOUR BIRD ORNAMENT","CHILLI LIGHTS","SPOTTY BUNTING","JUMBO BAG PINK POLKADOT","BLACK RECORD COVER FRAME","PICNIC BASKET WICKER 60 PIECES","DOORMAT KEEP CALM AND COME IN","SET OF 3 CAKE TINS PANTRY DESIGN ","JAM MAKING SET WITH JARS"],"type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermapbox":[{"type":"scattermapbox","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"mapbox":{"style":"light"}}},"title":{"font":{"size":24,"color":"#2d3748","family":"Arial Black"},"text":"Top 20 Products by Revenue","x":0.5,"xanchor":"center"},"font":{"size":12},"margin":{"l":300,"r":40,"t":80,"b":80},"xaxis":{"title":{"text":"Revenue (\u00a3)","font":{"size":14,"color":"#2d3748"}},"tickfont":{"size":11},"gridcolor":"#e2e8f0","showgrid":true,"tickformat":",.0f"},"yaxis":{"tickfont":{"size":10},"title":{"text":""},"showgrid":false,"autorange":"reversed"},"height":700,"plot_bgcolor":"#fafafa","paper_bgcolor":"white","showlegend":false},                        {"responsive": true}                    )                };            </script>        </div>
+        </div>
+        
+    <div class="footer">
+        <p style="font-size: 16px; font-weight: 600;">📊 E-Commerce Sales Analysis Dashboard</p>
+        <p style="font-size: 14px;">
+            Data Source: <a href="https://archive.ics.uci.edu/ml/datasets/online+retail" target="_blank">UCI ML Repository</a> | 
+            GitHub: <a href="https://github.com/ggotua/E-Commerce-Sales-Analysis" target="_blank">ggotua/E-Commerce-Sales-Analysis</a>
+        </p>
+        <p style="font-size: 13px; color: #6c757d;">Built with ❤️ using Plotly | Last updated: 2024</p>
+    </div>
+    
+    
+    </div>
+</body>
 </html>
