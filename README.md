@@ -4,7 +4,7 @@ This project contains dashboards for analyzing e-commerce sales data. It include
 
 ## Live Demo
 
-[View Live Bokeh Dashboard](https://ggotua.github.io/E-Commerce-Sales-Analysis/)
+[View Live Dashboard](https://ggotua.github.io/E-Commerce-Sales-Analysis/)
 
 ## Data Source
 
