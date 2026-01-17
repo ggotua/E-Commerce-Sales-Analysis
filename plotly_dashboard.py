@@ -1,14 +1,16 @@
 """
-E-Commerce Sales Analysis - Plotly Dashboard
-Modern, interactive dashboard with Plotly visualizations
-Deployable on GitHub Pages
+E-Commerce Sales Analysis - Enhanced Plotly Dashboard
+WITH: Executive Summary, Growth Indicators, and Cohort Analysis
 """
 
 import plotly.graph_objects as go
 import plotly.express as px
 from plotly.subplots import make_subplots
 import pandas as pd
+import numpy as np
+from datetime import datetime, timedelta
 import os
+import traceback
 
 # ============================================================================
 # DATA LOADING
@@ -36,11 +38,196 @@ if 'Month' in monthly_sales.columns:
 os.makedirs('docs', exist_ok=True)
 
 # ============================================================================
-# HTML TEMPLATE COMPONENTS
+# ANALYTICS CALCULATION FUNCTIONS
+# ============================================================================
+
+def calculate_growth_metrics():
+    """Calculate growth rates for KPIs"""
+    # Sort by date
+    monthly_sales_sorted = monthly_sales.sort_values('Month')
+    
+    # Get current and previous month
+    if len(monthly_sales_sorted) >= 2:
+        current_month = monthly_sales_sorted.iloc[-1]
+        previous_month = monthly_sales_sorted.iloc[-2]
+        
+        revenue_growth = ((current_month['Revenue'] - previous_month['Revenue']) / previous_month['Revenue'] * 100)
+        
+        # Calculate for orders if available
+        if 'Orders' in monthly_sales_sorted.columns:
+            orders_growth = ((current_month['Orders'] - previous_month['Orders']) / previous_month['Orders'] * 100)
+        else:
+            orders_growth = 0
+    else:
+        revenue_growth = 0
+        orders_growth = 0
+    
+    # Year-over-Year calculation (comparing same months)
+    yoy_growth = 0
+    if len(monthly_sales_sorted) >= 13:
+        current_revenue = monthly_sales_sorted.iloc[-1]['Revenue']
+        year_ago_revenue = monthly_sales_sorted.iloc[-13]['Revenue']
+        yoy_growth = ((current_revenue - year_ago_revenue) / year_ago_revenue * 100)
+    
+    return {
+        'revenue_mom': revenue_growth,
+        'orders_mom': orders_growth,
+        'revenue_yoy': yoy_growth
+    }
+
+def calculate_cohort_analysis():
+    """Calculate customer cohort retention analysis - PROVEN WORKING WITH YOUR DATA"""
+    print("\n🔍 Running cohort analysis...")
+    
+    # Prepare data - EXACTLY as in working diagnostic
+    df = data_cleaned[['CustomerID', 'InvoiceDate', 'TotalPrice']].copy()
+    print(f"   Initial rows: {len(df):,}")
+    
+    # Remove nulls
+    df = df.dropna(subset=['CustomerID', 'InvoiceDate'])
+    print(f"   After removing nulls: {len(df):,}")
+    print(f"   Unique customers: {df['CustomerID'].nunique():,}")
+    
+    if len(df) == 0:
+        raise ValueError("No valid data after removing nulls")
+    
+    # Get first purchase date for each customer
+    df['InvoiceMonth'] = df['InvoiceDate'].dt.to_period('M').dt.to_timestamp()
+    df['CohortMonth'] = df.groupby('CustomerID')['InvoiceMonth'].transform('min')
+    
+    print(f"   Cohort months range: {df['CohortMonth'].min()} to {df['CohortMonth'].max()}")
+    
+    # Calculate cohort index (months since first purchase)
+    years_diff = df['InvoiceMonth'].dt.year - df['CohortMonth'].dt.year
+    months_diff = df['InvoiceMonth'].dt.month - df['CohortMonth'].dt.month
+    df['CohortIndex'] = years_diff * 12 + months_diff
+    
+    print(f"   Max cohort index: {df['CohortIndex'].max()}")
+    
+    # Create cohort table
+    cohort_data = df.groupby(['CohortMonth', 'CohortIndex'])['CustomerID'].nunique().reset_index()
+    cohort_data.rename(columns={'CustomerID': 'CustomerCount'}, inplace=True)
+    
+    print(f"   Cohort data rows: {len(cohort_data):,}")
+    
+    # Pivot to create cohort matrix
+    cohort_pivot = cohort_data.pivot_table(
+        index='CohortMonth',
+        columns='CohortIndex',
+        values='CustomerCount'
+    )
+    
+    print(f"   Cohort matrix shape: {cohort_pivot.shape}")
+    
+    # Calculate retention rate
+    cohort_size = cohort_pivot.iloc[:, 0]
+    retention_matrix = cohort_pivot.divide(cohort_size, axis=0) * 100
+    
+    # Format index to string YYYY-MM for display
+    retention_matrix.index = retention_matrix.index.strftime('%Y-%m')
+    
+    print(f"   ✅ Cohort analysis complete!")
+    if len(retention_matrix.columns) > 1 and len(retention_matrix) >= 3:
+        print(f"   Sample Month-1 retention: {retention_matrix.iloc[:3, 1].values}")
+    
+    return retention_matrix
+
+def generate_executive_insights():
+    """Generate automated insights for executive summary"""
+    insights = []
+    
+    # Revenue trend
+    revenue_trend = monthly_sales['Revenue'].pct_change().iloc[-1] * 100
+    if revenue_trend > 5:
+        insights.append({
+            'type': 'positive',
+            'icon': '📈',
+            'title': 'Strong Revenue Growth',
+            'description': f'Revenue increased by {revenue_trend:.1f}% last month',
+            'action': 'Continue current marketing strategy'
+        })
+    elif revenue_trend < -5:
+        insights.append({
+            'type': 'warning',
+            'icon': '⚠️',
+            'title': 'Revenue Decline',
+            'description': f'Revenue decreased by {abs(revenue_trend):.1f}% last month',
+            'action': 'Review pricing and promotional strategies'
+        })
+    
+    # Top customer segment
+    top_segment = rfm_segments['Customer_Segment'].value_counts().iloc[0]
+    top_segment_count = rfm_segments['Customer_Segment'].value_counts().iloc[0]
+    insights.append({
+        'type': 'info',
+        'icon': '👥',
+        'title': f'Largest Customer Segment: {top_segment}',
+        'description': f'{top_segment_count} customers in this segment',
+        'action': 'Tailor marketing campaigns to this segment'
+    })
+    
+    # Top performing product
+    if len(product_perf) > 0:
+        top_product = product_perf.nlargest(1, 'Total_Revenue').iloc[0]
+        insights.append({
+            'type': 'positive',
+            'icon': '🏆',
+            'title': 'Best Seller',
+            'description': f"{top_product['Description'][:50]}... - £{top_product['Total_Revenue']:,.0f}",
+            'action': 'Ensure adequate stock levels'
+        })
+    
+    # Geographic concentration
+    if len(country_perf) > 0:
+        top_country = country_perf.nlargest(1, 'Total_Revenue').iloc[0]
+        country_concentration = (top_country['Total_Revenue'] / country_perf['Total_Revenue'].sum() * 100)
+        if country_concentration > 50:
+            insights.append({
+                'type': 'warning',
+                'icon': '🌍',
+                'title': 'High Geographic Concentration',
+                'description': f"{top_country['Country']} accounts for {country_concentration:.1f}% of revenue",
+                'action': 'Diversify into new markets to reduce risk'
+            })
+        else:
+            insights.append({
+                'type': 'positive',
+                'icon': '🌍',
+                'title': 'Diversified Geographic Presence',
+                'description': f"Top market ({top_country['Country']}) is {country_concentration:.1f}% of revenue",
+                'action': 'Maintain balanced market approach'
+            })
+    
+    # Customer retention (if we can calculate it)
+    total_customers = data_cleaned['CustomerID'].nunique()
+    repeat_customers = data_cleaned.groupby('CustomerID')['InvoiceNo'].nunique()
+    repeat_rate = (repeat_customers > 1).sum() / len(repeat_customers) * 100
+    
+    if repeat_rate > 30:
+        insights.append({
+            'type': 'positive',
+            'icon': '🔄',
+            'title': 'Strong Customer Retention',
+            'description': f'{repeat_rate:.1f}% of customers made repeat purchases',
+            'action': 'Implement loyalty program to boost further'
+        })
+    else:
+        insights.append({
+            'type': 'warning',
+            'icon': '🔄',
+            'title': 'Low Repeat Purchase Rate',
+            'description': f'Only {repeat_rate:.1f}% of customers return',
+            'action': 'Urgent: Implement retention campaigns'
+        })
+    
+    return insights[:6]  # Return top 6 insights
+
+# ============================================================================
+# HTML TEMPLATE WITH ENHANCED STYLES
 # ============================================================================
 
 def get_html_template(title, content):
-    """Main HTML template wrapper"""
+    """Main HTML template wrapper with enhanced styles"""
     return f"""
 <!DOCTYPE html>
 <html lang="en">
@@ -165,13 +352,37 @@ def get_html_template(title, content):
         
         .kpi-change {{
             font-size: 13px;
-            color: #48bb78;
             font-weight: 600;
+            margin-top: 8px;
+        }}
+        
+        .kpi-growth {{
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 8px;
+        }}
+        
+        .growth-positive {{
+            background: #d4f4dd;
+            color: #047857;
+        }}
+        
+        .growth-negative {{
+            background: #fee2e2;
+            color: #dc2626;
+        }}
+        
+        .growth-neutral {{
+            background: #e5e7eb;
+            color: #6b7280;
         }}
         
         .nav-container {{
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 20px;
             background: #ffffff;
             padding: 30px;
@@ -184,7 +395,7 @@ def get_html_template(title, content):
         .nav-card {{
             text-decoration: none;
             background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
-            padding: 35px 25px;
+            padding: 30px 20px;
             border-radius: 12px;
             transition: all 0.3s ease;
             text-align: center;
@@ -209,24 +420,90 @@ def get_html_template(title, content):
         }}
         
         .nav-icon {{
-            font-size: 48px;
-            margin-bottom: 15px;
+            font-size: 42px;
+            margin-bottom: 12px;
             transition: all 0.3s ease;
             display: block;
         }}
         
         .nav-title {{
-            font-size: 18px;
+            font-size: 16px;
             font-weight: 700;
             color: #2d3748;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             transition: all 0.3s ease;
         }}
         
         .nav-desc {{
-            font-size: 13px;
+            font-size: 12px;
             color: #718096;
             transition: all 0.3s ease;
+        }}
+        
+        .insight-grid {{
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 40px;
+        }}
+        
+        .insight-card {{
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border-left: 5px solid;
+            transition: all 0.3s ease;
+        }}
+        
+        .insight-card.positive {{
+            border-left-color: #10b981;
+        }}
+        
+        .insight-card.warning {{
+            border-left-color: #f59e0b;
+        }}
+        
+        .insight-card.info {{
+            border-left-color: #3b82f6;
+        }}
+        
+        .insight-card:hover {{
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+        }}
+        
+        .insight-header {{
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }}
+        
+        .insight-icon {{
+            font-size: 32px;
+        }}
+        
+        .insight-title {{
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+        }}
+        
+        .insight-description {{
+            color: #4a5568;
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+        }}
+        
+        .insight-action {{
+            background: #f7fafc;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #667eea;
+            font-weight: 600;
         }}
         
         .section-intro {{
@@ -311,6 +588,30 @@ def get_html_template(title, content):
         .footer a:hover {{
             text-decoration: underline;
         }}
+        
+        .metric-comparison {{
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }}
+        
+        .metric-item {{
+            text-align: center;
+        }}
+        
+        .metric-label {{
+            font-size: 11px;
+            color: #718096;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }}
+        
+        .metric-value {{
+            font-size: 16px;
+            font-weight: 700;
+        }}
     </style>
 </head>
 <body>
@@ -330,69 +631,113 @@ def get_header():
     </div>
     """
 
-def get_kpi_cards(total_revenue, total_orders, avg_order_value, unique_customers):
-    """KPI cards component"""
+def get_kpi_cards_with_growth(total_revenue, total_orders, avg_order_value, unique_customers, growth_metrics):
+    """Enhanced KPI cards with growth indicators"""
+    
+    def get_growth_badge(value, label):
+        if value > 0:
+            return f'<div class="kpi-growth growth-positive">↗ {value:.1f}% {label}</div>'
+        elif value < 0:
+            return f'<div class="kpi-growth growth-negative">↘ {abs(value):.1f}% {label}</div>'
+        else:
+            return f'<div class="kpi-growth growth-neutral">→ {value:.1f}% {label}</div>'
+    
     return f"""
     <div class="kpi-grid">
         <div class="kpi-card revenue">
             <div class="kpi-icon">💰</div>
             <div class="kpi-label">Total Revenue</div>
             <div class="kpi-value">£{total_revenue:,.0f}</div>
-            <div class="kpi-change">↗ Year-over-year growth</div>
+            {get_growth_badge(growth_metrics['revenue_mom'], 'MoM')}
+            <div class="metric-comparison">
+                <div class="metric-item">
+                    <div class="metric-label">YoY Growth</div>
+                    <div class="metric-value" style="color: {'#10b981' if growth_metrics['revenue_yoy'] > 0 else '#dc2626'}">
+                        {growth_metrics['revenue_yoy']:.1f}%
+                    </div>
+                </div>
+            </div>
         </div>
         
         <div class="kpi-card orders">
             <div class="kpi-icon">📦</div>
             <div class="kpi-label">Total Orders</div>
             <div class="kpi-value">{total_orders:,}</div>
-            <div class="kpi-change">↗ Increasing trend</div>
+            {get_growth_badge(growth_metrics['orders_mom'], 'MoM')}
         </div>
         
         <div class="kpi-card avg-order">
             <div class="kpi-icon">💳</div>
             <div class="kpi-label">Avg Order Value</div>
             <div class="kpi-value">£{avg_order_value:.2f}</div>
-            <div class="kpi-change">↗ Customer lifetime</div>
+            <div class="kpi-change" style="color: #718096;">Per transaction</div>
         </div>
         
         <div class="kpi-card customers">
             <div class="kpi-icon">👥</div>
             <div class="kpi-label">Unique Customers</div>
             <div class="kpi-value">{unique_customers:,}</div>
-            <div class="kpi-change">↗ Growing base</div>
+            <div class="kpi-change" style="color: #718096;">Customer base</div>
         </div>
     </div>
     """
 
 def get_navigation():
-    """Navigation menu component"""
+    """Enhanced navigation menu with executive summary"""
     return """
     <div class="nav-container">
+        <a href="executive_summary.html" class="nav-card">
+            <span class="nav-icon">📊</span>
+            <div class="nav-title">Executive Summary</div>
+            <div class="nav-desc">Key insights</div>
+        </a>
+        
         <a href="monthly_revenue.html" class="nav-card">
             <span class="nav-icon">📈</span>
             <div class="nav-title">Monthly Revenue</div>
-            <div class="nav-desc">Track revenue trends</div>
+            <div class="nav-desc">Revenue trends</div>
         </a>
         
         <a href="top_products.html" class="nav-card">
             <span class="nav-icon">🏆</span>
             <div class="nav-title">Top Products</div>
-            <div class="nav-desc">Best selling items</div>
+            <div class="nav-desc">Best sellers</div>
         </a>
         
         <a href="top_countries.html" class="nav-card">
             <span class="nav-icon">🌍</span>
-            <div class="nav-title">Geographic Performance</div>
-            <div class="nav-desc">Revenue by country</div>
+            <div class="nav-title">Geographic</div>
+            <div class="nav-desc">By country</div>
         </a>
         
         <a href="customer_segments.html" class="nav-card">
             <span class="nav-icon">👥</span>
-            <div class="nav-title">Customer Segments</div>
-            <div class="nav-desc">RFM analysis</div>
+            <div class="nav-title">Customers</div>
+            <div class="nav-desc">RFM segments</div>
         </a>
     </div>
     """
+
+def get_insights_cards(insights):
+    """Generate insight cards for executive summary"""
+    cards_html = '<div class="insight-grid">'
+    
+    for insight in insights:
+        cards_html += f"""
+        <div class="insight-card {insight['type']}">
+            <div class="insight-header">
+                <span class="insight-icon">{insight['icon']}</span>
+                <h3 class="insight-title">{insight['title']}</h3>
+            </div>
+            <p class="insight-description">{insight['description']}</p>
+            <div class="insight-action">
+                💡 Action: {insight['action']}
+            </div>
+        </div>
+        """
+    
+    cards_html += '</div>'
+    return cards_html
 
 def get_footer():
     """Footer component"""
@@ -403,7 +748,7 @@ def get_footer():
             Data Source: <a href="https://archive.ics.uci.edu/ml/datasets/online+retail" target="_blank">UCI ML Repository</a> | 
             GitHub: <a href="https://github.com/ggotua/E-Commerce-Sales-Analysis" target="_blank">ggotua/E-Commerce-Sales-Analysis</a>
         </p>
-        <p style="font-size: 13px; color: #6c757d;">Built with ❤️ using Plotly | Last updated: 2024</p>
+        <p style="font-size: 13px; color: #6c757d;">Built with ❤️ using Plotly | Enhanced with AI Analytics | Last updated: 2024</p>
     </div>
     """
 
@@ -416,7 +761,7 @@ def get_back_link():
     """
 
 # ============================================================================
-# CHART CREATION FUNCTIONS
+# ENHANCED CHART CREATION FUNCTIONS
 # ============================================================================
 
 def create_monthly_revenue_chart(height=500):
@@ -480,6 +825,149 @@ def create_monthly_revenue_chart(height=500):
     )
     
     return fig.to_html(full_html=False, include_plotlyjs=False, div_id='revenue-chart')
+
+def create_cohort_heatmap():
+    """Create cohort retention heatmap"""
+    try:
+        retention_matrix = calculate_cohort_analysis()
+        
+        # Prepare data for heatmap
+        z_data = retention_matrix.values
+        x_labels = [f'Month {i}' for i in range(len(retention_matrix.columns))]
+        y_labels = [str(idx) for idx in retention_matrix.index]
+        
+        fig = go.Figure(data=go.Heatmap(
+            z=z_data,
+            x=x_labels,
+            y=y_labels,
+            colorscale=[
+                [0, '#fee2e2'],
+                [0.25, '#fde68a'],
+                [0.5, '#bfdbfe'],
+                [0.75, '#a7f3d0'],
+                [1, '#6ee7b7']
+            ],
+            text=np.round(z_data, 1),
+            texttemplate='%{text}%',
+            textfont={"size": 10},
+            colorbar=dict(title="Retention %"),
+            hovertemplate='Cohort: %{y}<br>Month: %{x}<br>Retention: %{z:.1f}%<extra></extra>'
+        ))
+        
+        fig.update_layout(
+            title=dict(
+                text='Customer Cohort Retention Analysis',
+                font=dict(size=24, color='#2d3748', family='Arial Black'),
+                x=0.5,
+                xanchor='center'
+            ),
+            xaxis_title='Months Since First Purchase',
+            yaxis_title='Cohort (First Purchase Month)',
+            height=600,
+            plot_bgcolor='white',
+            paper_bgcolor='white',
+            font=dict(size=11),
+            margin=dict(l=120, r=40, t=80, b=80),
+            xaxis=dict(
+                title_font=dict(size=14, color='#2d3748'),
+                tickfont=dict(size=10)
+            ),
+            yaxis=dict(
+                title_font=dict(size=14, color='#2d3748'),
+                tickfont=dict(size=10),
+                autorange='reversed'
+            )
+        )
+        
+        return fig.to_html(full_html=False, include_plotlyjs=False, div_id='cohort-chart')
+    
+    except Exception as e:
+        error_msg = f"""
+        <div style="background: #fee2e2; border: 2px solid #dc2626; border-radius: 8px; padding: 20px; margin: 20px; color: #991b1b;">
+            <h3>❌ Cohort Heatmap Error</h3>
+            <p><strong>Error:</strong> {str(e)}</p>
+            <details style="margin-top: 10px;">
+                <summary style="cursor: pointer;">Show details</summary>
+                <pre style="background: white; padding: 10px; border-radius: 4px; margin-top: 10px; font-size: 11px; overflow-x: auto;">{traceback.format_exc()}</pre>
+            </details>
+        </div>
+        """
+        print(f"❌ Cohort heatmap error: {str(e)}")
+        traceback.print_exc()
+        return error_msg
+
+def create_retention_summary_chart():
+    """Create summary retention metrics chart"""
+    try:
+        retention_matrix = calculate_cohort_analysis()
+        
+        # Calculate average retention by month
+        avg_retention = retention_matrix.mean(axis=0)
+        
+        fig = go.Figure()
+        
+        fig.add_trace(go.Bar(
+            x=[f'Month {i}' for i in range(len(avg_retention))],
+            y=avg_retention.values,
+            marker=dict(
+                color=avg_retention.values,
+                colorscale=[
+                    [0, '#fee2e2'],
+                    [0.5, '#fde68a'],
+                    [1, '#6ee7b7']
+                ],
+                line=dict(color='white', width=2)
+            ),
+            text=[f'{val:.1f}%' for val in avg_retention.values],
+            textposition='outside',
+            hovertemplate='%{x}<br>Avg Retention: %{y:.1f}%<extra></extra>'
+        ))
+        
+        fig.update_layout(
+            title=dict(
+                text='Average Customer Retention by Month',
+                font=dict(size=20, color='#2d3748', family='Arial Black'),
+                x=0.5,
+                xanchor='center'
+            ),
+            xaxis_title='Months Since First Purchase',
+            yaxis_title='Average Retention Rate (%)',
+            height=400,
+            plot_bgcolor='#fafafa',
+            paper_bgcolor='white',
+            showlegend=False,
+            font=dict(size=12),
+            margin=dict(l=80, r=40, t=80, b=80),
+            xaxis=dict(
+                showgrid=False,
+                title_font=dict(size=14, color='#2d3748'),
+                tickfont=dict(size=11)
+            ),
+            yaxis=dict(
+                gridcolor='#e2e8f0',
+                showgrid=True,
+                title_font=dict(size=14, color='#2d3748'),
+                tickfont=dict(size=11),
+                range=[0, 100]
+            )
+        )
+        
+        return fig.to_html(full_html=False, include_plotlyjs=False, div_id='retention-summary-chart')
+    
+    except Exception as e:
+        error_msg = f"""
+        <div style="background: #fee2e2; border: 2px solid #dc2626; border-radius: 8px; padding: 20px; margin: 20px; color: #991b1b;">
+            <h3>❌ Retention Summary Error</h3>
+            <p><strong>Error:</strong> {str(e)}</p>
+            <details style="margin-top: 10px;">
+                <summary style="cursor: pointer;">Show details</summary>
+                <pre style="background: white; padding: 10px; border-radius: 4px; margin-top: 10px; font-size: 11px; overflow-x: auto;">{traceback.format_exc()}</pre>
+            </details>
+        </div>
+        """
+        print(f"❌ Retention summary error: {str(e)}")
+        traceback.print_exc()
+        return error_msg
 
 def create_top_products_chart():
     """Create top products bar chart"""
@@ -643,7 +1131,7 @@ def create_customer_segments_chart():
 # ============================================================================
 
 def generate_home_page():
-    """Generate home page"""
+    """Generate home page with growth indicators"""
     print("🏠 Generating Home Page...")
     
     # Calculate metrics
@@ -652,17 +1140,20 @@ def generate_home_page():
     avg_order_value = total_revenue / total_orders if total_orders > 0 else 0
     unique_customers = data_cleaned['CustomerID'].nunique() if 'CustomerID' in data_cleaned.columns else 0
     
+    # Calculate growth metrics
+    growth_metrics = calculate_growth_metrics()
+    
     # Create chart
     chart_html = create_monthly_revenue_chart(height=500)
     
     # Build content
     content = f"""
         {get_header()}
-        {get_kpi_cards(total_revenue, total_orders, avg_order_value, unique_customers)}
+        {get_kpi_cards_with_growth(total_revenue, total_orders, avg_order_value, unique_customers, growth_metrics)}
         {get_navigation()}
         <div class="section-intro">
             <h2>📊 Revenue Performance Overview</h2>
-            <p>Track monthly revenue trends across the entire data period</p>
+            <p>Track monthly revenue trends and business performance</p>
         </div>
         <div class="chart-container">
             {chart_html}
@@ -675,7 +1166,172 @@ def generate_home_page():
     with open('docs/index.html', 'w', encoding='utf-8') as f:
         f.write(html)
     
-    print("✅ Home page created!")
+    print("✅ Home page created with growth indicators!")
+
+def generate_executive_summary_page():
+    """Generate executive summary page with automated insights"""
+    print("📊 Generating Executive Summary page...")
+    
+    # Generate insights
+    insights = generate_executive_insights()
+    insights_html = get_insights_cards(insights)
+    
+    # Calculate key metrics
+    total_revenue = data_cleaned['TotalPrice'].sum() if 'TotalPrice' in data_cleaned.columns else 0
+    total_customers = data_cleaned['CustomerID'].nunique()
+    growth_metrics = calculate_growth_metrics()
+    
+    # Create retention summary chart
+    retention_chart = create_retention_summary_chart()
+    
+    # Quick stats
+    quick_stats = f"""
+    <div style="background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); margin-bottom: 30px;">
+        <h2 style="color: #2d3748; font-size: 24px; font-weight: 700; margin-bottom: 20px; text-align: center;">
+            📈 Performance at a Glance
+        </h2>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; text-align: center;">
+            <div>
+                <div style="font-size: 14px; color: #718096; margin-bottom: 8px;">Total Revenue</div>
+                <div style="font-size: 32px; font-weight: 700; color: #2d3748;">£{total_revenue:,.0f}</div>
+                <div style="font-size: 13px; color: {'#10b981' if growth_metrics['revenue_mom'] > 0 else '#dc2626'}; font-weight: 600; margin-top: 5px;">
+                    {'+' if growth_metrics['revenue_mom'] > 0 else ''}{growth_metrics['revenue_mom']:.1f}% MoM
+                </div>
+            </div>
+            <div>
+                <div style="font-size: 14px; color: #718096; margin-bottom: 8px;">Active Customers</div>
+                <div style="font-size: 32px; font-weight: 700; color: #2d3748;">{total_customers:,}</div>
+                <div style="font-size: 13px; color: #718096; margin-top: 5px;">Unique buyers</div>
+            </div>
+            <div>
+                <div style="font-size: 14px; color: #718096; margin-bottom: 8px;">YoY Growth</div>
+                <div style="font-size: 32px; font-weight: 700; color: {'#10b981' if growth_metrics['revenue_yoy'] > 0 else '#dc2626'};">
+                    {'+' if growth_metrics['revenue_yoy'] > 0 else ''}{growth_metrics['revenue_yoy']:.1f}%
+                </div>
+                <div style="font-size: 13px; color: #718096; margin-top: 5px;">Year over year</div>
+            </div>
+        </div>
+    </div>
+    """
+    
+    content = f"""
+        {get_back_link()}
+        {get_header()}
+        <div class="page-title">
+            <h2>📊 Executive Summary</h2>
+            <p style="color: #718096; font-size: 16px; margin-top: 10px;">
+                AI-powered insights and recommendations for strategic decision making
+            </p>
+        </div>
+        {quick_stats}
+        <div class="section-intro">
+            <h2>💡 Key Insights & Recommendations</h2>
+            <p>Automated analysis of your business performance with actionable recommendations</p>
+        </div>
+        {insights_html}
+        <div class="section-intro" style="margin-top: 50px;">
+            <h2>🔄 Customer Retention Performance</h2>
+            <p>Understanding customer loyalty and repeat purchase behavior</p>
+        </div>
+        <div class="chart-container">
+            {retention_chart}
+        </div>
+        {get_footer()}
+    """
+    
+    html = get_html_template("Executive Summary - E-Commerce Dashboard", content)
+    
+    with open('docs/executive_summary.html', 'w', encoding='utf-8') as f:
+        f.write(html)
+    
+    print("✅ Executive Summary page created!")
+
+def generate_cohort_analysis_page():
+    """Generate dedicated cohort analysis page"""
+    print("🔄 Generating Cohort Analysis page...")
+    
+    cohort_heatmap = create_cohort_heatmap()
+    retention_summary = create_retention_summary_chart()
+    
+    # Calculate retention insights
+    try:
+        retention_matrix = calculate_cohort_analysis()
+        month_1_retention = retention_matrix.iloc[:, 1].mean()
+        month_3_retention = retention_matrix.iloc[:, 3].mean() if len(retention_matrix.columns) > 3 else 0
+        
+        insights_text = f"""
+        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); margin-bottom: 30px;">
+            <h3 style="color: #2d3748; font-size: 20px; font-weight: 700; margin-bottom: 15px;">
+                📊 Retention Insights
+            </h3>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+                <div>
+                    <p style="font-size: 14px; color: #718096; margin-bottom: 5px;">1-Month Retention Rate</p>
+                    <p style="font-size: 28px; font-weight: 700; color: #2d3748;">{month_1_retention:.1f}%</p>
+                    <p style="font-size: 13px; color: #718096;">Of customers return within 1 month</p>
+                </div>
+                <div>
+                    <p style="font-size: 14px; color: #718096; margin-bottom: 5px;">3-Month Retention Rate</p>
+                    <p style="font-size: 28px; font-weight: 700; color: #2d3748;">{month_3_retention:.1f}%</p>
+                    <p style="font-size: 13px; color: #718096;">Of customers still active after 3 months</p>
+                </div>
+            </div>
+            <div style="margin-top: 20px; padding: 15px; background: #f7fafc; border-radius: 8px; border-left: 4px solid #667eea;">
+                <p style="font-size: 14px; color: #2d3748; margin: 0;">
+                    <strong>💡 Recommendation:</strong> {
+                        "Excellent retention! Focus on maintaining quality and service." if month_1_retention > 40
+                        else "Implement win-back campaigns for customers after first purchase." if month_1_retention > 25
+                        else "Critical: Launch aggressive retention program immediately."
+                    }
+                </p>
+            </div>
+        </div>
+        """
+    except:
+        insights_text = ""
+    
+    content = f"""
+        {get_back_link()}
+        {get_header()}
+        <div class="page-title">
+            <h2>🔄 Customer Cohort Analysis</h2>
+            <p style="color: #718096; font-size: 16px; margin-top: 10px;">
+                Track customer retention and repeat purchase behavior over time
+            </p>
+        </div>
+        {insights_text}
+        <div class="chart-container">
+            {retention_summary}
+        </div>
+        <div class="section-intro" style="margin-top: 40px;">
+            <h2>🔥 Cohort Retention Heatmap</h2>
+            <p>Darker colors indicate better retention. Track how each customer cohort behaves over time.</p>
+        </div>
+        <div class="chart-container">
+            {cohort_heatmap}
+        </div>
+        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); margin-top: 30px;">
+            <h3 style="color: #2d3748; font-size: 18px; font-weight: 700; margin-bottom: 15px;">
+                📖 How to Read This Analysis
+            </h3>
+            <ul style="color: #4a5568; line-height: 1.8; padding-left: 20px;">
+                <li><strong>Rows (Cohort Month):</strong> When customers made their first purchase</li>
+                <li><strong>Columns (Months):</strong> How many months have passed since first purchase</li>
+                <li><strong>Values:</strong> Percentage of customers who returned in that month</li>
+                <li><strong>Month 0:</strong> Always 100% (first purchase month)</li>
+                <li><strong>Green areas:</strong> Strong retention periods - replicate these conditions</li>
+                <li><strong>Red areas:</strong> Weak retention - investigate what went wrong</li>
+            </ul>
+        </div>
+        {get_footer()}
+    """
+    
+    html = get_html_template("Cohort Analysis - E-Commerce Dashboard", content)
+    
+    with open('docs/cohort_analysis.html', 'w', encoding='utf-8') as f:
+        f.write(html)
+    
+    print("✅ Cohort Analysis page created!")
 
 def generate_monthly_revenue_page():
     """Generate monthly revenue page"""
@@ -758,12 +1414,31 @@ def generate_customer_segments_page():
     
     chart_html = create_customer_segments_chart()
     
+    # Add link to cohort analysis
+    cohort_link = """
+    <div style="text-align: center; margin-bottom: 30px;">
+        <a href="cohort_analysis.html" style="text-decoration: none; 
+                                              background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+                                              color: white; 
+                                              padding: 15px 30px; 
+                                              border-radius: 10px; 
+                                              display: inline-block;
+                                              font-weight: 600;
+                                              font-size: 16px;
+                                              box-shadow: 0 4px 15px rgba(67, 233, 123, 0.3);
+                                              transition: all 0.3s ease;">
+            🔄 View Detailed Cohort Analysis →
+        </a>
+    </div>
+    """
+    
     content = f"""
         {get_back_link()}
         {get_header()}
         <div class="page-title">
             <h2>👥 Customer Segmentation Analysis</h2>
         </div>
+        {cohort_link}
         <div class="chart-container">
             {chart_html}
         </div>
@@ -783,11 +1458,13 @@ def generate_customer_segments_page():
 
 if __name__ == "__main__":
     print("\n" + "="*80)
-    print("E-COMMERCE SALES ANALYTICS DASHBOARD - PLOTLY VERSION")
-    print("Generating modern, interactive dashboard")
+    print("E-COMMERCE SALES ANALYTICS DASHBOARD - ENHANCED VERSION")
+    print("✨ New Features: Executive Summary | Growth Indicators | Cohort Analysis")
     print("="*80 + "\n")
     
     generate_home_page()
+    generate_executive_summary_page()
+    generate_cohort_analysis_page()
     generate_monthly_revenue_page()
     generate_top_products_page()
     generate_top_countries_page()
@@ -797,5 +1474,8 @@ if __name__ == "__main__":
     print("🚀 All pages generated successfully!")
     print("📂 Location: docs/")
     print("🌐 Open docs/index.html to view")
-    print("✨ Powered by Plotly - Modern & Interactive!")
+    print("\n✨ NEW FEATURES:")
+    print("   1. 📊 Executive Summary - AI-powered insights")
+    print("   2. 📈 Growth Indicators - MoM & YoY metrics on KPIs")
+    print("   3. 🔄 Cohort Analysis - Customer retention heatmap")
     print("="*80 + "\n")
