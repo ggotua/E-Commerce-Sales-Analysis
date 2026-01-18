@@ -1288,6 +1288,7 @@ def generate_home_page():
     
     # Create chart
     chart_html = create_monthly_revenue_chart(height=500)
+    forecast_html = create_sales_forecast_chart()
     
     # Build content
     content = f"""
@@ -1300,6 +1301,13 @@ def generate_home_page():
         </div>
         <div class="chart-container">
             {chart_html}
+        </div>
+        <div class="section-intro" style="margin-top: 40px;">
+            <h2>🔮 Revenue Forecast Scenarios</h2>
+            <p>Projected revenue based on recent growth trends (Baseline, Optimistic, Conservative)</p>
+        </div>
+        <div class="chart-container">
+            {forecast_html}
         </div>
         {get_footer()}
     """
@@ -1326,6 +1334,7 @@ def generate_executive_summary_page():
     
     # Create retention summary chart
     retention_chart = create_retention_summary_chart()
+    forecast_chart = create_sales_forecast_chart()
     
     # Quick stats
     quick_stats = f"""
@@ -1372,6 +1381,13 @@ def generate_executive_summary_page():
             <p>Automated analysis of your business performance with actionable recommendations</p>
         </div>
         {insights_html}
+        <div class="section-intro" style="margin-top: 50px;">
+            <h2>🔮 Future Revenue Projection</h2>
+            <p>Forecast based on historical growth trends</p>
+        </div>
+        <div class="chart-container">
+            {forecast_chart}
+        </div>
         <div class="section-intro" style="margin-top: 50px;">
             <h2>🔄 Customer Retention Performance</h2>
             <p>Understanding customer loyalty and repeat purchase behavior</p>
