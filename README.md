@@ -1,22 +1,45 @@
 # E-Commerce Sales Analytics Dashboard
 
-This project contains dashboards for analyzing e-commerce sales data. It includes a **Streamlit** app for local interactive analysis, and static dashboards generated with **Bokeh** and **Plotly**.
+## 📊 Overview
+This project provides analytics for e-commerce sales data using two interfaces:
+1. **Streamlit App:** Interactive web application.
+2. **Static Dashboard:** Pre-generated HTML reports with Plotly charts.
 
-## Live Demo
+**Analysis Period:** Dec 2010 - Dec 2011
 
-[View Live Dashboard](https://ggotua.github.io/E-Commerce-Sales-Analysis/)
+## 🚀 Features
+- **Business Overview:** Key metrics including Total Revenue (£10.6M), Orders, and Average Order Value.
+- **Sales Trends:** Analysis of monthly performance, day-of-week trends, and peak shopping hours.
+- **Product Analysis:** Top performing products and Pareto (80/20) analysis.
+- **Customer Insights:** RFM (Recency, Frequency, Monetary) segmentation and customer lifetime value.
+- **Geographic Performance:** Market share and revenue breakdown across 38 countries.
+- **Predictive Analytics:** Sales forecasting and cohort retention analysis.
 
-## Data Source
+## 🛠️ Installation
 
-The data used in this dashboard is from the UCI Machine Learning Repository: [Online Retail Data Set](https://archive.ics.uci.edu/ml/datasets/online+retail).
+1. Ensure you have Python installed.
+2. Install the required dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-**Citation:** Daqing Chen, Sai Liang Sain, and Kun Guo, "Data mining for the online retail industry: A case study of RFM model-based customer segmentation using data mining," Journal of Database Marketing & Customer Strategy Management, Vol. 19, No. 3, pp. 197-208, 2012 (Published online before print: 27 August 2012. doi: 10.1057/dbm.2012.17).
+## 📂 Data Requirements
+The dashboard requires the following pre-processed CSV files to be present in the root directory:
+- `data_cleaned.csv`: Cleaned transaction data.
+- `data_with_customers.csv`: Data with customer details.
+- `monthly_sales_summary.csv`: Aggregated monthly sales.
+- `product_performance.csv`: Product-level metrics.
+- `rfm_customer_segmentation.csv`: Customer segmentation data.
+- `country_performance.csv`: Country-level performance metrics.
 
-## Installation
+## 🏃‍♂️ Usage
 
-1. Clone the repository: `git clone https://github.com/ggotua/E-Commerce-Sales-Analysis.git`
-2. Navigate to the project directory: `cd E-Commerce-Sales-Analysis`
-3. Install the required packages: `pip install -r requirements.txt`
-4. Run the Streamlit app: `streamlit run streamlit_app.py`
-5. Generate Bokeh dashboard: `python bokeh_dashboard.py`
-6. Generate Plotly dashboard: `python plotly_dashboard.py`
+### Option 1: Interactive Streamlit App
+Run the interactive dashboard:
+```bash
+streamlit run streamlit_app.py
+```
+
+## ℹ️ Credits
+- **Built with:** Streamlit, Plotly, Pandas
+- **Data Source:** UCI Machine Learning Repository

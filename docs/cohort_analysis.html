@@ -1,165 +1,549 @@
+
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Cohort Analysis - Working Version</title>
-    <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cohort Analysis - E-Commerce Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        html {
+            width: 100%;
+            min-height: 100vh;
+            background-color: #f5f7fa;
+        }
+        
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            max-width: 1400px;
-            margin: 40px auto;
+            width: 100%;
+            min-height: 100vh;
+            background-color: #f5f7fa;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
             padding: 20px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         }
+        
         .container {
-            background: white;
-            padding: 40px;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            width: 1400px;
+            max-width: 1400px;
+            margin: 0 auto;
         }
-        h1 {
-            color: #2d3748;
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 50px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+            margin-bottom: 35px;
             text-align: center;
-            margin-bottom: 30px;
         }
-        .chart {
-            background: white;
-            padding: 20px;
-            margin: 30px 0;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        
+        .header h1 {
+            margin: 0;
+            font-size: 3em;
+            font-weight: 700;
+            letter-spacing: -1px;
+            color: white;
         }
-        .metrics {
+        
+        .header p {
+            margin: 20px 0 0 0;
+            font-size: 1.3em;
+            opacity: 0.95;
+            font-weight: 300;
+            color: white;
+        }
+        
+        .kpi-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin-bottom: 30px;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-bottom: 40px;
         }
-        .metric {
-            background: #f7fafc;
-            padding: 20px;
-            border-radius: 10px;
+        
+        .kpi-card {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
             text-align: center;
         }
-        .metric-label {
-            font-size: 14px;
-            color: #718096;
-            margin-bottom: 8px;
+        
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
         }
-        .metric-value {
-            font-size: 32px;
+        
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+        }
+        
+        .kpi-card.revenue::before { background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); }
+        .kpi-card.orders::before { background: linear-gradient(90deg, #f093fb 0%, #f5576c 100%); }
+        .kpi-card.avg-order::before { background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%); }
+        .kpi-card.customers::before { background: linear-gradient(90deg, #43e97b 0%, #38f9d7 100%); }
+        
+        .kpi-icon {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+        
+        .kpi-label {
+            color: #718096;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .kpi-value {
+            font-size: 36px;
             font-weight: 700;
             color: #2d3748;
+            margin: 10px 0;
+        }
+        
+        .kpi-change {
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+        
+        .kpi-growth {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-top: 8px;
+        }
+        
+        .growth-positive {
+            background: #d4f4dd;
+            color: #047857;
+        }
+        
+        .growth-negative {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        
+        .growth-neutral {
+            background: #e5e7eb;
+            color: #6b7280;
+        }
+        
+        .nav-container {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 20px;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 40px;
+        }
+        
+        .nav-card {
+            text-decoration: none;
+            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+            padding: 30px 20px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            text-align: center;
+            border: 2px solid #e2e8f0;
+            display: block;
+        }
+        
+        .nav-card:hover {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.4);
+            border-color: transparent;
+        }
+        
+        .nav-card:hover .nav-icon {
+            transform: scale(1.2);
+        }
+        
+        .nav-card:hover .nav-title,
+        .nav-card:hover .nav-desc {
+            color: white;
+        }
+        
+        .nav-icon {
+            font-size: 42px;
+            margin-bottom: 12px;
+            transition: all 0.3s ease;
+            display: block;
+        }
+        
+        .nav-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 6px;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-desc {
+            font-size: 12px;
+            color: #718096;
+            transition: all 0.3s ease;
+        }
+        
+        .insight-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        
+        .insight-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            border-left: 5px solid;
+            transition: all 0.3s ease;
+        }
+        
+        .insight-card.positive {
+            border-left-color: #10b981;
+        }
+        
+        .insight-card.warning {
+            border-left-color: #f59e0b;
+        }
+        
+        .insight-card.info {
+            border-left-color: #3b82f6;
+        }
+        
+        .insight-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+        }
+        
+        .insight-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        
+        .insight-icon {
+            font-size: 32px;
+        }
+        
+        .insight-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+        
+        .insight-description {
+            color: #4a5568;
+            margin-bottom: 12px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .insight-action {
+            background: #f7fafc;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .section-intro {
+            margin: 30px 0 25px 0;
+            text-align: center;
+        }
+        
+        .section-intro h2 {
+            color: #2d3748;
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .section-intro p {
+            color: #718096;
+            font-size: 16px;
+        }
+        
+        .page-title {
+            margin: 0 0 30px 0;
+            text-align: center;
+        }
+        
+        .page-title h2 {
+            color: #2d3748;
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .back-link-container {
+            margin-bottom: 25px;
+            text-align: center;
+        }
+        
+        .back-link {
+            text-decoration: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            display: inline-block;
+            font-weight: 600;
+            font-size: 16px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            transition: all 0.3s ease;
+        }
+        
+        .back-link:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            margin-bottom: 30px;
+        }
+        
+        .footer {
+            margin-top: 60px;
+            padding: 30px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 12px;
+            text-align: center;
+            border-top: 4px solid #667eea;
+        }
+        
+        .footer p {
+            margin: 10px 0;
+            color: #495057;
+        }
+        
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .footer a:hover {
+            text-decoration: underline;
+        }
+        
+        .metric-comparison {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }
+        
+        .metric-item {
+            text-align: center;
+        }
+        
+        .metric-label {
+            font-size: 11px;
+            color: #718096;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .metric-value {
+            font-size: 16px;
+            font-weight: 700;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🔄 Customer Cohort Analysis</h1>
         
-        <div class="metrics">
-            <div class="metric">
-                <div class="metric-label">Total Customers</div>
-                <div class="metric-value">4,338</div>
-            </div>
-            <div class="metric">
-                <div class="metric-label">Month-1 Retention</div>
-                <div class="metric-value">20.6%</div>
-            </div>
-            <div class="metric">
-                <div class="metric-label">Cohorts Analyzed</div>
-                <div class="metric-value">13</div>
-            </div>
-        </div>
         
-        <div class="chart">
-            <h2 style="color: #2d3748; margin-bottom: 20px;">Retention Heatmap</h2>
-            <div id="heatmap"></div>
-        </div>
-        
-        <div class="chart">
-            <h2 style="color: #2d3748; margin-bottom: 20px;">Average Retention by Month</h2>
-            <div id="bar-chart"></div>
-        </div>
-        
-        <div style="text-align: center; margin-top: 40px; color: #718096; font-size: 14px;">
-            <p>Data: 392,692 transactions from 13 monthly cohorts</p>
-        </div>
+    <div class="back-link-container">
+        <a href="index.html" class="back-link">← Back to Dashboard Home</a>
     </div>
     
-    <script>
-        // Heatmap data - MANUALLY EMBEDDED
-        var heatmapData = [{
-            type: 'heatmap',
-            z: [[100.0, 36.610169491525426, 32.316384180790955, 38.4180790960452, 36.271186440677965, 39.77401129943503, 36.271186440677965, 34.91525423728813, 35.367231638418076, 39.548022598870055, 37.40112994350282, 50.282485875706215, 26.55367231638418], [100.0, 22.062350119904075, 26.618705035971225, 23.021582733812952, 32.13429256594724, 28.776978417266186, 24.700239808153476, 24.22062350119904, 29.97601918465228, 32.61390887290168, 36.45083932853717, 11.750599520383693, NaN], [100.0, 18.684210526315788, 18.684210526315788, 28.421052631578945, 27.105263157894736, 24.736842105263158, 25.263157894736842, 27.89473684210526, 24.736842105263158, 30.526315789473685, 6.842105263157896, NaN, NaN], [100.0, 15.04424778761062, 25.221238938053098, 19.911504424778762, 22.345132743362832, 16.8141592920354, 26.769911504424783, 23.008849557522122, 27.876106194690266, 8.628318584070795, NaN, NaN, NaN], [100.0, 21.333333333333336, 20.333333333333332, 21.0, 19.666666666666664, 22.666666666666664, 21.666666666666668, 26.0, 7.333333333333333, NaN, NaN, NaN, NaN], [100.0, 19.014084507042252, 17.253521126760564, 17.253521126760564, 20.774647887323944, 23.239436619718308, 26.408450704225352, 9.507042253521126, NaN, NaN, NaN, NaN, NaN], [100.0, 17.355371900826448, 15.702479338842975, 26.446280991735538, 23.140495867768596, 33.47107438016529, 9.50413223140496, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 18.085106382978726, 20.74468085106383, 22.340425531914892, 27.127659574468083, 11.170212765957446, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 20.710059171597635, 24.85207100591716, 24.2603550295858, 12.42603550295858, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 23.411371237458194, 30.100334448160538, 11.37123745819398, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 24.022346368715084, 11.452513966480447, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 11.145510835913312, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN]],
-            x: ["Month 0", "Month 1", "Month 2", "Month 3", "Month 4", "Month 5", "Month 6", "Month 7", "Month 8", "Month 9", "Month 10", "Month 11", "Month 12"],
-            y: ["2010-12", "2011-01", "2011-02", "2011-03", "2011-04", "2011-05", "2011-06", "2011-07", "2011-08", "2011-09", "2011-10", "2011-11", "2011-12"],
-            text: [[100.0, 36.6, 32.3, 38.4, 36.3, 39.8, 36.3, 34.9, 35.4, 39.5, 37.4, 50.3, 26.6], [100.0, 22.1, 26.6, 23.0, 32.1, 28.8, 24.7, 24.2, 30.0, 32.6, 36.5, 11.8, NaN], [100.0, 18.7, 18.7, 28.4, 27.1, 24.7, 25.3, 27.9, 24.7, 30.5, 6.8, NaN, NaN], [100.0, 15.0, 25.2, 19.9, 22.3, 16.8, 26.8, 23.0, 27.9, 8.6, NaN, NaN, NaN], [100.0, 21.3, 20.3, 21.0, 19.7, 22.7, 21.7, 26.0, 7.3, NaN, NaN, NaN, NaN], [100.0, 19.0, 17.3, 17.3, 20.8, 23.2, 26.4, 9.5, NaN, NaN, NaN, NaN, NaN], [100.0, 17.4, 15.7, 26.4, 23.1, 33.5, 9.5, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 18.1, 20.7, 22.3, 27.1, 11.2, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 20.7, 24.9, 24.3, 12.4, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 23.4, 30.1, 11.4, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 24.0, 11.5, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, 11.1, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN], [100.0, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN]],
-            texttemplate: '%{text}%',
-            textfont: {size: 10},
-            colorscale: [
-                [0, '#fee2e2'],
-                [0.25, '#fde68a'],
-                [0.5, '#bfdbfe'],
-                [0.75, '#a7f3d0'],
-                [1, '#6ee7b7']
-            ],
-            colorbar: {title: 'Retention %'},
-            hovertemplate: 'Cohort: %{y}<br>Month: %{x}<br>Retention: %{z:.1f}%<extra></extra>'
-        }];
         
-        var heatmapLayout = {
-            title: 'Customer Cohort Retention Matrix',
-            xaxis: {
-                title: 'Months Since First Purchase',
-                titlefont: {size: 14}
-            },
-            yaxis: {
-                title: 'Cohort (First Purchase Month)',
-                titlefont: {size: 14},
-                autorange: 'reversed'
-            },
-            height: 600,
-            margin: {l: 120, r: 40, t: 80, b: 80}
-        };
+    <div class="header">
+        <h1>🛒 E-Commerce Sales Analytics</h1>
+        <p>Interactive insights from online retail data (2010-2011)</p>
+    </div>
+    
+        <div class="page-title">
+            <h2>🔄 Customer Cohort Analysis</h2>
+            <p style="color: #718096; font-size: 16px; margin-top: 10px;">
+                Track customer retention and repeat purchase behavior over time
+            </p>
+        </div>
         
-        Plotly.newPlot('heatmap', heatmapData, heatmapLayout, {responsive: true});
+        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); margin-bottom: 30px;">
+            <h3 style="color: #2d3748; font-size: 20px; font-weight: 700; margin-bottom: 15px;">
+                📊 Retention Insights
+            </h3>
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
+                <div>
+                    <p style="font-size: 14px; color: #718096; margin-bottom: 5px;">1-Month Retention Rate</p>
+                    <p style="font-size: 28px; font-weight: 700; color: #2d3748;">19.0%</p>
+                    <p style="font-size: 13px; color: #718096;">Of customers return within 1 month</p>
+                </div>
+                <div>
+                    <p style="font-size: 14px; color: #718096; margin-bottom: 5px;">3-Month Retention Rate</p>
+                    <p style="font-size: 28px; font-weight: 700; color: #2d3748;">17.9%</p>
+                    <p style="font-size: 13px; color: #718096;">Of customers still active after 3 months</p>
+                </div>
+            </div>
+            <div style="margin-top: 20px; padding: 15px; background: #f7fafc; border-radius: 8px; border-left: 4px solid #667eea;">
+                <p style="font-size: 14px; color: #2d3748; margin: 0;">
+                    <strong>💡 Recommendation:</strong> Critical: Launch aggressive retention program immediately.
+                </p>
+            </div>
+        </div>
         
-        // Bar chart data - MANUALLY EMBEDDED
-        var barData = [{
-            type: 'bar',
-            x: ["Month 0", "Month 1", "Month 2", "Month 3", "Month 4", "Month 5", "Month 6", "Month 7", "Month 8", "Month 9", "Month 10", "Month 11", "Month 12"],
-            y: [100.0, 20.62318013860174, 22.116315704699083, 23.244403902440663, 24.554597823007626, 25.081172693313437, 24.36910646432715, 24.257751065272615, 25.057906491271417, 27.829141461329055, 26.89802484506596, 31.016542698044955, 26.55367231638418],
-            text: ["100.0%", "20.6%", "22.1%", "23.2%", "24.6%", "25.1%", "24.4%", "24.3%", "25.1%", "27.8%", "26.9%", "31.0%", "26.6%"],
-            textposition: 'outside',
-            marker: {
-                color: [100.0, 20.62318013860174, 22.116315704699083, 23.244403902440663, 24.554597823007626, 25.081172693313437, 24.36910646432715, 24.257751065272615, 25.057906491271417, 27.829141461329055, 26.89802484506596, 31.016542698044955, 26.55367231638418],
-                colorscale: 'Viridis',
-                line: {color: 'white', width: 2}
-            },
-            hovertemplate: '%{x}<br>Avg Retention: %{y:.1f}%<extra></extra>'
-        }];
+        <div class="chart-container">
+            
+        <div id="retention-summary-chart" style="height: 400px;"></div>
+        <script>
+            var data = [{
+                type: 'bar',
+                x: ["Month 0", "Month 1", "Month 2", "Month 3", "Month 4", "Month 5", "Month 6", "Month 7", "Month 8", "Month 9", "Month 10", "Month 11", "Month 12"],
+                y: [100.0, 19.036781666401605, 18.71380559628384, 17.880310694185127, 16.999336954389893, 15.434567811269808, 13.121826557714618, 11.195885107048898, 9.6376563427967, 8.562812757332017, 6.20723650270753, 4.771775799699224, 2.0425901781833984],
+                marker: {
+                    color: [100.0, 19.036781666401605, 18.71380559628384, 17.880310694185127, 16.999336954389893, 15.434567811269808, 13.121826557714618, 11.195885107048898, 9.6376563427967, 8.562812757332017, 6.20723650270753, 4.771775799699224, 2.0425901781833984],
+                    colorscale: [[0, '#fee2e2'], [0.5, '#fde68a'], [1, '#6ee7b7']],
+                    line: {color: 'white', width: 2}
+                },
+                text: ["100.0%", "19.0%", "18.7%", "17.9%", "17.0%", "15.4%", "13.1%", "11.2%", "9.6%", "8.6%", "6.2%", "4.8%", "2.0%"],
+                textposition: 'outside',
+                hovertemplate: '%{x}<br>Avg Retention: %{y:.1f}%<extra></extra>'
+            }];
+            
+            var layout = {
+                title: {
+                    text: 'Average Customer Retention by Month',
+                    font: {size: 20, color: '#2d3748', family: 'Arial Black'}
+                },
+                xaxis: {
+                    title: 'Months Since First Purchase',
+                    showgrid: false,
+                    titlefont: {size: 14, color: '#2d3748'}
+                },
+                yaxis: {
+                    title: 'Average Retention Rate (%)',
+                    gridcolor: '#e2e8f0',
+                    range: [0, 100],
+                    titlefont: {size: 14, color: '#2d3748'}
+                },
+                margin: {l: 80, r: 40, t: 80, b: 80},
+                paper_bgcolor: 'white',
+                plot_bgcolor: '#fafafa',
+                showlegend: false
+            };
+            
+            Plotly.newPlot('retention-summary-chart', data, layout, {responsive: true});
+        </script>
         
-        var barLayout = {
-            title: 'Average Customer Retention Over Time',
-            xaxis: {
-                title: 'Months Since First Purchase',
-                titlefont: {size: 14}
-            },
-            yaxis: {
-                title: 'Average Retention Rate (%)',
-                titlefont: {size: 14},
-                range: [0, 100]
-            },
-            height: 400,
-            showlegend: false,
-            margin: {l: 80, r: 40, t: 80, b: 80}
-        };
+        </div>
+        <div class="section-intro" style="margin-top: 40px;">
+            <h2>🔥 Cohort Retention Heatmap</h2>
+            <p>Darker colors indicate better retention. Track how each customer cohort behaves over time.</p>
+        </div>
+        <div class="chart-container">
+            
+        <div id="cohort-chart" style="height: 600px;"></div>
+        <script>
+            var data = [{
+                type: 'heatmap',
+                z: [[100.0, 36.610169491525426, 32.316384180790955, 38.4180790960452, 36.271186440677965, 39.77401129943503, 36.271186440677965, 34.91525423728813, 35.367231638418076, 39.548022598870055, 37.40112994350282, 50.282485875706215, 26.55367231638418], [100.0, 22.062350119904075, 26.618705035971225, 23.021582733812952, 32.13429256594724, 28.776978417266186, 24.700239808153476, 24.22062350119904, 29.97601918465228, 32.61390887290168, 36.45083932853717, 11.750599520383693, 0.0], [100.0, 18.684210526315788, 18.684210526315788, 28.421052631578945, 27.105263157894736, 24.736842105263158, 25.263157894736842, 27.89473684210526, 24.736842105263158, 30.526315789473685, 6.842105263157896, 0.0, 0.0], [100.0, 15.04424778761062, 25.221238938053098, 19.911504424778762, 22.345132743362832, 16.8141592920354, 26.769911504424783, 23.008849557522122, 27.876106194690266, 8.628318584070795, 0.0, 0.0, 0.0], [100.0, 21.333333333333336, 20.333333333333332, 21.0, 19.666666666666664, 22.666666666666664, 21.666666666666668, 26.0, 7.333333333333333, 0.0, 0.0, 0.0, 0.0], [100.0, 19.014084507042252, 17.253521126760564, 17.253521126760564, 20.774647887323944, 23.239436619718308, 26.408450704225352, 9.507042253521126, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 17.355371900826448, 15.702479338842975, 26.446280991735538, 23.140495867768596, 33.47107438016529, 9.50413223140496, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 18.085106382978726, 20.74468085106383, 22.340425531914892, 27.127659574468083, 11.170212765957446, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 20.710059171597635, 24.85207100591716, 24.2603550295858, 12.42603550295858, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 23.411371237458194, 30.100334448160538, 11.37123745819398, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 24.022346368715084, 11.452513966480447, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 11.145510835913312, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+                x: ["Month 0", "Month 1", "Month 2", "Month 3", "Month 4", "Month 5", "Month 6", "Month 7", "Month 8", "Month 9", "Month 10", "Month 11", "Month 12"],
+                y: ["2010-12", "2011-01", "2011-02", "2011-03", "2011-04", "2011-05", "2011-06", "2011-07", "2011-08", "2011-09", "2011-10", "2011-11", "2011-12"],
+                text: [[100.0, 36.6, 32.3, 38.4, 36.3, 39.8, 36.3, 34.9, 35.4, 39.5, 37.4, 50.3, 26.6], [100.0, 22.1, 26.6, 23.0, 32.1, 28.8, 24.7, 24.2, 30.0, 32.6, 36.5, 11.8, 0.0], [100.0, 18.7, 18.7, 28.4, 27.1, 24.7, 25.3, 27.9, 24.7, 30.5, 6.8, 0.0, 0.0], [100.0, 15.0, 25.2, 19.9, 22.3, 16.8, 26.8, 23.0, 27.9, 8.6, 0.0, 0.0, 0.0], [100.0, 21.3, 20.3, 21.0, 19.7, 22.7, 21.7, 26.0, 7.3, 0.0, 0.0, 0.0, 0.0], [100.0, 19.0, 17.3, 17.3, 20.8, 23.2, 26.4, 9.5, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 17.4, 15.7, 26.4, 23.1, 33.5, 9.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 18.1, 20.7, 22.3, 27.1, 11.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 20.7, 24.9, 24.3, 12.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 23.4, 30.1, 11.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 24.0, 11.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 11.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+                texttemplate: '%{text}%',
+                textfont: {size: 10},
+                colorscale: [
+                    [0, '#fee2e2'], [0.25, '#fde68a'], [0.5, '#bfdbfe'], [0.75, '#a7f3d0'], [1, '#6ee7b7']
+                ],
+                colorbar: {title: 'Retention %'},
+                hovertemplate: 'Cohort: %{y}<br>Month: %{x}<br>Retention: %{z:.1f}%<extra></extra>'
+            }];
+            
+            var layout = {
+                title: {
+                    text: 'Customer Cohort Retention Analysis',
+                    font: {size: 24, color: '#2d3748', family: 'Arial Black'}
+                },
+                xaxis: {
+                    title: 'Months Since First Purchase',
+                    titlefont: {size: 14, color: '#2d3748'},
+                    tickfont: {size: 10}
+                },
+                yaxis: {
+                    title: 'Cohort (First Purchase Month)',
+                    titlefont: {size: 14, color: '#2d3748'},
+                    tickfont: {size: 10},
+                    autorange: 'reversed'
+                },
+                margin: {l: 120, r: 40, t: 80, b: 80},
+                paper_bgcolor: 'white',
+                plot_bgcolor: 'white'
+            };
+            
+            Plotly.newPlot('cohort-chart', data, layout, {responsive: true});
+        </script>
         
-        Plotly.newPlot('bar-chart', barData, barLayout, {responsive: true});
+        </div>
+        <div style="background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); margin-top: 30px;">
+            <h3 style="color: #2d3748; font-size: 18px; font-weight: 700; margin-bottom: 15px;">
+                📖 How to Read This Analysis
+            </h3>
+            <ul style="color: #4a5568; line-height: 1.8; padding-left: 20px;">
+                <li><strong>Rows (Cohort Month):</strong> When customers made their first purchase</li>
+                <li><strong>Columns (Months):</strong> How many months have passed since first purchase</li>
+                <li><strong>Values:</strong> Percentage of customers who returned in that month</li>
+                <li><strong>Month 0:</strong> Always 100% (first purchase month)</li>
+                <li><strong>Green areas:</strong> Strong retention periods - replicate these conditions</li>
+                <li><strong>Red areas:</strong> Weak retention - investigate what went wrong</li>
+            </ul>
+        </div>
         
-        console.log('✅ Charts rendered successfully!');
-    </script>
+    <div class="footer">
+        <p style="font-size: 16px; font-weight: 600;">📊 E-Commerce Sales Analysis Dashboard</p>
+        <p style="font-size: 14px;">
+            Data Source: <a href="https://archive.ics.uci.edu/ml/datasets/online+retail" target="_blank">UCI ML Repository</a> | 
+            GitHub: <a href="https://github.com/ggotua/E-Commerce-Sales-Analysis" target="_blank">ggotua/E-Commerce-Sales-Analysis</a>
+        </p>
+        <p style="font-size: 13px; color: #6c757d;">Built with ❤️ using Plotly | Enhanced with AI Analytics | Last updated: 2024</p>
+    </div>
+    
+    
+    </div>
 </body>
 </html>

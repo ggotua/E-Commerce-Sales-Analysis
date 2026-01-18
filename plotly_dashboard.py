@@ -10,6 +10,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
 import os
+import json
 import traceback
 
 # ============================================================================
@@ -79,17 +80,22 @@ def calculate_cohort_analysis():
     """Calculate customer cohort retention analysis - PROVEN WORKING WITH YOUR DATA"""
     print("\n🔍 Running cohort analysis...")
     
-    # Prepare data - EXACTLY as in working diagnostic
-    df = data_cleaned[['CustomerID', 'InvoiceDate', 'TotalPrice']].copy()
-    print(f"   Initial rows: {len(df):,}")
+    # Use the globally loaded data_cleaned which matches the working executive summary script
+    df = data_cleaned.copy()
     
-    # Remove nulls
+    # Ensure InvoiceDate is datetime
+    if df['InvoiceDate'].dtype == 'object':
+        df['InvoiceDate'] = pd.to_datetime(df['InvoiceDate'], errors='coerce')
+
+    # Prepare data
+    df = df[['CustomerID', 'InvoiceDate']].copy()
     df = df.dropna(subset=['CustomerID', 'InvoiceDate'])
     print(f"   After removing nulls: {len(df):,}")
     print(f"   Unique customers: {df['CustomerID'].nunique():,}")
     
     if len(df) == 0:
-        raise ValueError("No valid data after removing nulls")
+        print("   ⚠️ No valid data found for cohort analysis")
+        return pd.DataFrame()
     
     # Get first purchase date for each customer
     df['InvoiceMonth'] = df['InvoiceDate'].dt.to_period('M').dt.to_timestamp()
@@ -122,6 +128,9 @@ def calculate_cohort_analysis():
     # Calculate retention rate
     cohort_size = cohort_pivot.iloc[:, 0]
     retention_matrix = cohort_pivot.divide(cohort_size, axis=0) * 100
+    
+    # Fill NaNs with 0 to ensure heatmap renders
+    retention_matrix = retention_matrix.fillna(0)
     
     # Format index to string YYYY-MM for display
     retention_matrix.index = retention_matrix.index.strftime('%Y-%m')
@@ -764,6 +773,132 @@ def get_back_link():
 # ENHANCED CHART CREATION FUNCTIONS
 # ============================================================================
 
+def create_sales_forecast_chart(months_ahead=6):
+    """Create sales forecast chart using linear trend"""
+    if 'Month' not in monthly_sales.columns or 'Revenue' not in monthly_sales.columns:
+        return "<p style='text-align: center; color: #e53e3e;'>Data not available</p>"
+    
+    # Prepare data - Use last 6 months for better trend accuracy
+    df = monthly_sales.copy()
+    df = df.sort_values('Month')
+    
+    if len(df) < 3:
+         return "<p style='text-align: center; color: #e53e3e;'>Not enough data for forecast</p>"
+
+    # Calculate recent trend (last 6 months or all if less)
+    recent_df = df.tail(6)
+    
+    # Calculate average monthly growth rate
+    recent_df['Growth'] = recent_df['Revenue'].pct_change()
+    avg_growth_rate = recent_df['Growth'].mean()
+    
+    # If growth is negative or too high, dampen it for the forecast to be conservative
+    if np.isnan(avg_growth_rate):
+        avg_growth_rate = 0
+    
+    # Cap extreme growth for realism
+    avg_growth_rate = max(min(avg_growth_rate, 0.15), -0.15)
+    
+    # Generate future points
+    last_date = df['Month'].max()
+    last_revenue = df['Revenue'].iloc[-1]
+    
+    future_dates = [last_date + pd.DateOffset(months=i+1) for i in range(months_ahead)]
+    
+    # Calculate forecasts
+    # 1. Baseline (Trend)
+    forecast_baseline = []
+    current_val = last_revenue
+    for _ in range(months_ahead):
+        current_val = current_val * (1 + avg_growth_rate)
+        forecast_baseline.append(current_val)
+        
+    # 2. Optimistic (+5% on top of trend)
+    forecast_optimistic = [v * 1.05 for v in forecast_baseline]
+    
+    # 3. Conservative (-5% on top of trend)
+    forecast_conservative = [v * 0.95 for v in forecast_baseline]
+    
+    # Create figure
+    fig = go.Figure()
+    
+    # Historical Data
+    fig.add_trace(go.Scatter(
+        x=df['Month'],
+        y=df['Revenue'],
+        mode='lines+markers',
+        name='Historical Revenue',
+        line=dict(color='#667eea', width=3),
+        marker=dict(size=8)
+    ))
+    
+    # Forecast Data - Baseline
+    fig.add_trace(go.Scatter(
+        x=future_dates,
+        y=forecast_baseline,
+        mode='lines+markers',
+        name='Forecast (Baseline)',
+        line=dict(color='#f59e0b', width=3, dash='dash'),
+        marker=dict(size=8, symbol='star')
+    ))
+    
+    # Forecast Data - Optimistic
+    fig.add_trace(go.Scatter(
+        x=future_dates,
+        y=forecast_optimistic,
+        mode='lines',
+        name='Optimistic (+5%)',
+        line=dict(color='#48bb78', width=1, dash='dot'),
+        showlegend=True
+    ))
+    
+    # Forecast Data - Conservative
+    fig.add_trace(go.Scatter(
+        x=future_dates,
+        y=forecast_conservative,
+        mode='lines',
+        name='Conservative (-5%)',
+        line=dict(color='#e53e3e', width=1, dash='dot'),
+        showlegend=True
+    ))
+    
+    # Connect the lines visually
+    fig.add_trace(go.Scatter(
+        x=[df['Month'].iloc[-1], future_dates[0]],
+        y=[df['Revenue'].iloc[-1], forecast_baseline[0]],
+        mode='lines',
+        showlegend=False,
+        line=dict(color='#f59e0b', width=3, dash='dash')
+    ))
+
+    fig.update_layout(
+        title=dict(
+            text=f'Revenue Forecast Scenarios (Next {months_ahead} Months)',
+            font=dict(size=24, color='#2d3748', family='Arial Black'),
+            x=0.5,
+            xanchor='center'
+        ),
+        xaxis_title='Month',
+        yaxis_title='Revenue (£)',
+        height=500,
+        plot_bgcolor='#fafafa',
+        paper_bgcolor='white',
+        hovermode='x unified',
+        legend=dict(orientation="h", yanchor="bottom", y=1, xanchor="right", x=1),
+        margin=dict(l=80, r=40, t=80, b=80),
+        xaxis=dict(
+            gridcolor='#e2e8f0',
+            showgrid=True
+        ),
+        yaxis=dict(
+            gridcolor='#e2e8f0',
+            showgrid=True,
+            tickformat=',.0f'
+        )
+    )
+    
+    return fig.to_html(full_html=False, include_plotlyjs=False, div_id='forecast-chart')
+
 def create_monthly_revenue_chart(height=500):
     """Create monthly revenue line chart"""
     if 'Month' not in monthly_sales.columns or 'Revenue' not in monthly_sales.columns:
@@ -831,55 +966,61 @@ def create_cohort_heatmap():
     try:
         retention_matrix = calculate_cohort_analysis()
         
+        if retention_matrix.empty:
+            return "<p style='text-align: center; color: #718096; padding: 40px;'>Insufficient data for cohort analysis</p>"
+        
         # Prepare data for heatmap
-        z_data = retention_matrix.values
+        z_data = retention_matrix.values.tolist()
         x_labels = [f'Month {i}' for i in range(len(retention_matrix.columns))]
         y_labels = [str(idx) for idx in retention_matrix.index]
         
-        fig = go.Figure(data=go.Heatmap(
-            z=z_data,
-            x=x_labels,
-            y=y_labels,
-            colorscale=[
-                [0, '#fee2e2'],
-                [0.25, '#fde68a'],
-                [0.5, '#bfdbfe'],
-                [0.75, '#a7f3d0'],
-                [1, '#6ee7b7']
-            ],
-            text=np.round(z_data, 1),
-            texttemplate='%{text}%',
-            textfont={"size": 10},
-            colorbar=dict(title="Retention %"),
-            hovertemplate='Cohort: %{y}<br>Month: %{x}<br>Retention: %{z:.1f}%<extra></extra>'
-        ))
+        # Manual JSON embedding to ensure data visibility (Fixes empty chart issue)
+        chart_id = 'cohort-chart'
+        text_data = np.round(z_data, 1).tolist()
         
-        fig.update_layout(
-            title=dict(
-                text='Customer Cohort Retention Analysis',
-                font=dict(size=24, color='#2d3748', family='Arial Black'),
-                x=0.5,
-                xanchor='center'
-            ),
-            xaxis_title='Months Since First Purchase',
-            yaxis_title='Cohort (First Purchase Month)',
-            height=600,
-            plot_bgcolor='white',
-            paper_bgcolor='white',
-            font=dict(size=11),
-            margin=dict(l=120, r=40, t=80, b=80),
-            xaxis=dict(
-                title_font=dict(size=14, color='#2d3748'),
-                tickfont=dict(size=10)
-            ),
-            yaxis=dict(
-                title_font=dict(size=14, color='#2d3748'),
-                tickfont=dict(size=10),
-                autorange='reversed'
-            )
-        )
-        
-        return fig.to_html(full_html=False, include_plotlyjs=False, div_id='cohort-chart')
+        html = f"""
+        <div id="{chart_id}" style="height: 600px;"></div>
+        <script>
+            var data = [{{
+                type: 'heatmap',
+                z: {json.dumps(z_data)},
+                x: {json.dumps(x_labels)},
+                y: {json.dumps(y_labels)},
+                text: {json.dumps(text_data)},
+                texttemplate: '%{{text}}%',
+                textfont: {{size: 10}},
+                colorscale: [
+                    [0, '#fee2e2'], [0.25, '#fde68a'], [0.5, '#bfdbfe'], [0.75, '#a7f3d0'], [1, '#6ee7b7']
+                ],
+                colorbar: {{title: 'Retention %'}},
+                hovertemplate: 'Cohort: %{{y}}<br>Month: %{{x}}<br>Retention: %{{z:.1f}}%<extra></extra>'
+            }}];
+            
+            var layout = {{
+                title: {{
+                    text: 'Customer Cohort Retention Analysis',
+                    font: {{size: 24, color: '#2d3748', family: 'Arial Black'}}
+                }},
+                xaxis: {{
+                    title: 'Months Since First Purchase',
+                    titlefont: {{size: 14, color: '#2d3748'}},
+                    tickfont: {{size: 10}}
+                }},
+                yaxis: {{
+                    title: 'Cohort (First Purchase Month)',
+                    titlefont: {{size: 14, color: '#2d3748'}},
+                    tickfont: {{size: 10}},
+                    autorange: 'reversed'
+                }},
+                margin: {{l: 120, r: 40, t: 80, b: 80}},
+                paper_bgcolor: 'white',
+                plot_bgcolor: 'white'
+            }};
+            
+            Plotly.newPlot('{chart_id}', data, layout, {{responsive: true}});
+        </script>
+        """
+        return html
     
     except Exception as e:
         error_msg = f"""
@@ -901,58 +1042,60 @@ def create_retention_summary_chart():
     try:
         retention_matrix = calculate_cohort_analysis()
         
+        if retention_matrix.empty:
+            return "<p style='text-align: center; color: #718096; padding: 40px;'>Insufficient data for retention summary</p>"
+        
         # Calculate average retention by month
         avg_retention = retention_matrix.mean(axis=0)
         
-        fig = go.Figure()
+        # Manual JSON embedding for Retention Summary
+        chart_id = 'retention-summary-chart'
+        x_vals = [f'Month {i}' for i in range(len(avg_retention))]
+        y_vals = avg_retention.values.tolist()
         
-        fig.add_trace(go.Bar(
-            x=[f'Month {i}' for i in range(len(avg_retention))],
-            y=avg_retention.values,
-            marker=dict(
-                color=avg_retention.values,
-                colorscale=[
-                    [0, '#fee2e2'],
-                    [0.5, '#fde68a'],
-                    [1, '#6ee7b7']
-                ],
-                line=dict(color='white', width=2)
-            ),
-            text=[f'{val:.1f}%' for val in avg_retention.values],
-            textposition='outside',
-            hovertemplate='%{x}<br>Avg Retention: %{y:.1f}%<extra></extra>'
-        ))
-        
-        fig.update_layout(
-            title=dict(
-                text='Average Customer Retention by Month',
-                font=dict(size=20, color='#2d3748', family='Arial Black'),
-                x=0.5,
-                xanchor='center'
-            ),
-            xaxis_title='Months Since First Purchase',
-            yaxis_title='Average Retention Rate (%)',
-            height=400,
-            plot_bgcolor='#fafafa',
-            paper_bgcolor='white',
-            showlegend=False,
-            font=dict(size=12),
-            margin=dict(l=80, r=40, t=80, b=80),
-            xaxis=dict(
-                showgrid=False,
-                title_font=dict(size=14, color='#2d3748'),
-                tickfont=dict(size=11)
-            ),
-            yaxis=dict(
-                gridcolor='#e2e8f0',
-                showgrid=True,
-                title_font=dict(size=14, color='#2d3748'),
-                tickfont=dict(size=11),
-                range=[0, 100]
-            )
-        )
-        
-        return fig.to_html(full_html=False, include_plotlyjs=False, div_id='retention-summary-chart')
+        html = f"""
+        <div id="{chart_id}" style="height: 400px;"></div>
+        <script>
+            var data = [{{
+                type: 'bar',
+                x: {json.dumps(x_vals)},
+                y: {json.dumps(y_vals)},
+                marker: {{
+                    color: {json.dumps(y_vals)},
+                    colorscale: [[0, '#fee2e2'], [0.5, '#fde68a'], [1, '#6ee7b7']],
+                    line: {{color: 'white', width: 2}}
+                }},
+                text: {json.dumps([f'{v:.1f}%' for v in y_vals])},
+                textposition: 'outside',
+                hovertemplate: '%{{x}}<br>Avg Retention: %{{y:.1f}}%<extra></extra>'
+            }}];
+            
+            var layout = {{
+                title: {{
+                    text: 'Average Customer Retention by Month',
+                    font: {{size: 20, color: '#2d3748', family: 'Arial Black'}}
+                }},
+                xaxis: {{
+                    title: 'Months Since First Purchase',
+                    showgrid: false,
+                    titlefont: {{size: 14, color: '#2d3748'}}
+                }},
+                yaxis: {{
+                    title: 'Average Retention Rate (%)',
+                    gridcolor: '#e2e8f0',
+                    range: [0, 100],
+                    titlefont: {{size: 14, color: '#2d3748'}}
+                }},
+                margin: {{l: 80, r: 40, t: 80, b: 80}},
+                paper_bgcolor: 'white',
+                plot_bgcolor: '#fafafa',
+                showlegend: false
+            }};
+            
+            Plotly.newPlot('{chart_id}', data, layout, {{responsive: true}});
+        </script>
+        """
+        return html
     
     except Exception as e:
         error_msg = f"""
@@ -1338,6 +1481,7 @@ def generate_monthly_revenue_page():
     print("📈 Generating Monthly Revenue page...")
     
     chart_html = create_monthly_revenue_chart(height=600)
+    forecast_html = create_sales_forecast_chart()
     
     content = f"""
         {get_back_link()}
@@ -1347,6 +1491,13 @@ def generate_monthly_revenue_page():
         </div>
         <div class="chart-container">
             {chart_html}
+        </div>
+        <div class="section-intro" style="margin-top: 40px;">
+            <h2>🔮 Revenue Forecast Scenarios</h2>
+            <p>Projected revenue based on recent growth trends, with optimistic and conservative scenarios.</p>
+        </div>
+        <div class="chart-container">
+            {forecast_html}
         </div>
         {get_footer()}
     """
